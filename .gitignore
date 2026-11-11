@@ -54,3 +54,11 @@ next-env.d.ts
 # Local AI/IDE skill files
 .claude/
 .windsurf/
+
+# Local database backups and unrelated migration files
+/backups/
+/prisma/baseline.sql
+/prisma/database-diff.sql
+/prisma/manual_migrations/
+/prisma/migrations.backup/
+/prisma/migrations/0_baseline/

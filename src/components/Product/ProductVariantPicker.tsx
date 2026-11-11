@@ -3,10 +3,13 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
 import { toast } from "sonner";
+
+import { parseStorageToGB } from "@/constants/variant-config";
 
 import type {
   ProductVariant,
@@ -70,12 +73,41 @@ function isAvailable(inventory: ProductVariantSize) {
   );
 }
 
+function isPreorderOnly(inventory: ProductVariantSize) {
+  return (
+    inventory.stock - inventory.reservedStock <= 0 &&
+    inventory.allowPreorder
+  );
+}
+
 function getVariantTypeLabel(type: ProductVariant["type"]) {
   return variantTypeLabels[type];
 }
 
+function isStorageInventory(inventory: ProductVariantSize[]) {
+  const named = inventory.filter((item) => item.size?.trim());
+
+  return (
+    named.length > 0 &&
+    named.every((item) => parseStorageToGB(item.size ?? "") !== null)
+  );
+}
+
 function getVariantInventory(variant: ProductVariant) {
-  return variant.sizes ?? [];
+  const all = variant.sizes ?? [];
+
+  const named = all.filter((item) => item.size?.trim());
+  const inventory = named.length > 0 ? named : all;
+
+  if (!isStorageInventory(inventory)) {
+    return inventory;
+  }
+
+  return [...inventory].sort(
+    (a, b) =>
+      (parseStorageToGB(a.size ?? "") ?? 0) -
+      (parseStorageToGB(b.size ?? "") ?? 0),
+  );
 }
 
 function getInitialVariant(variants: ProductVariant[]) {
@@ -91,21 +123,25 @@ function getInitialVariant(variants: ProductVariant[]) {
 function getInitialInventory(variant: ProductVariant | null) {
   if (!variant) return null;
 
+  const inventory = getVariantInventory(variant);
+
   return (
-    variant.sizes.find(isAvailable) ??
-    variant.sizes[0] ??
+    inventory.find(isAvailable) ??
+    inventory[0] ??
     null
   );
 }
 
 function shouldShowInventorySelector(variant: ProductVariant | null) {
-  if (!variant || variant.sizes.length === 0) return false;
+  if (!variant) return false;
 
-  const hasNamedOptions = variant.sizes.some((inventory) =>
+  const named = variant.sizes.filter((inventory) =>
     Boolean(inventory.size?.trim()),
   );
 
-  return variant.sizes.length > 1 && hasNamedOptions;
+  if (named.length === 0) return false;
+
+  return named.length > 1 || isStorageInventory(named);
 }
 
 function normalizeCanonicalSize(size: string | null | undefined) {
@@ -113,7 +149,6 @@ function normalizeCanonicalSize(size: string | null | undefined) {
 
   const normalized = size.trim();
 
-  // Handles canonical EU values such as "EU 42" as well as "42".
   const match = normalized.match(/^(?:EU\s*)?(\d+(?:\.\d+)?)$/i);
   return match?.[1] ?? normalized;
 }
@@ -176,6 +211,8 @@ export default function ProductVariantPicker({
     useState<Record<string, string>>({});
 
   const [sizeRegion, setSizeRegion] = useState<SizeRegion>("EU");
+
+  const preferredSizeRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (selectableVariants.length === 0) return;
@@ -284,6 +321,27 @@ export default function ProductVariantPicker({
   ) {
     if (disabled) return;
 
+    const nextVariant = selectableVariants.find(
+      (variant) => variant.id === variantId,
+    );
+
+    const preferredSize = preferredSizeRef.current;
+
+    if (nextVariant && preferredSize) {
+      const match = getVariantInventory(nextVariant).find(
+        (item) =>
+          (item.size ?? "").trim() === preferredSize &&
+          isAvailable(item),
+      );
+
+      if (match) {
+        setSelectedInventoryIds((current) => ({
+          ...current,
+          [nextVariant.id]: match.id,
+        }));
+      }
+    }
+
     setSelectedVariantIds((current) => ({
       ...current,
       [type]: variantId,
@@ -292,13 +350,15 @@ export default function ProductVariantPicker({
 
   function handleInventoryChange(
     variantId: string,
-    inventoryId: string,
+    item: ProductVariantSize,
   ) {
     if (disabled) return;
 
+    preferredSizeRef.current = (item.size ?? "").trim() || null;
+
     setSelectedInventoryIds((current) => ({
       ...current,
-      [variantId]: inventoryId,
+      [variantId]: item.id,
     }));
   }
 
@@ -322,11 +382,11 @@ export default function ProductVariantPicker({
         const selectedInventoryId =
           selectedInventoryIds[selectedVariant.id];
 
-        const selectedInventory = inventory.find(
-          (item) => item.id === selectedInventoryId,
-        );
+        const storageInventory = isStorageInventory(inventory);
+        const inventoryLabel = storageInventory ? "Storage" : "Size";
 
         const footwearInventory =
+          !storageInventory &&
           inventory.length > 0 &&
           inventory.every((item) => {
             const canonicalSize =
@@ -347,17 +407,11 @@ export default function ProductVariantPicker({
             key={group.type}
             className="space-y-1.5 lg:space-y-2.5"
           >
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[13px] font-medium text-[var(--foreground)] lg:text-sm">
-                {group.label}
-              </span>
-
-              {selectedVariant.label && (
-                <span className="text-sm text-[var(--foreground-muted)]">
-                  {selectedVariant.label}
-                </span>
-              )}
-            </div>
+<div>
+  <span className="text-[13px] font-medium text-[var(--foreground)] lg:text-sm">
+    {group.label}
+  </span>
+</div>
 
             <div className="flex flex-wrap gap-1.5 lg:gap-2">
               {group.variants.map((variant) => {
@@ -396,24 +450,13 @@ export default function ProductVariantPicker({
               })}
             </div>
 
-            {showInventory && (
-              <div className="space-y-1.5 pt-1 lg:space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[13px] font-medium text-[var(--foreground)] lg:text-sm">
-                    Size
-                  </span>
-
-                  {selectedInventory && (
-                    <span className="text-sm text-[var(--foreground-muted)]">
-                      {footwearInventory
-                        ? getDisplaySize(
-                            selectedInventory.size,
-                            sizeRegion,
-                          )
-                        : selectedInventory.size}
-                    </span>
-                  )}
-                </div>
+{showInventory && (
+  <div className="space-y-1.5 pt-1 lg:space-y-2.5">
+    <div>
+      <span className="text-[13px] font-medium text-[var(--foreground)] lg:text-sm">
+        {inventoryLabel}
+      </span>
+    </div>
 
                 {footwearInventory && (
                   <div
@@ -468,7 +511,7 @@ export default function ProductVariantPicker({
 
                           handleInventoryChange(
                             selectedVariant.id,
-                            item.id,
+                            item,
                           );
                         }}
                         className={`rounded-lg border px-3 py-1.5 min-h-9 text-[13px] transition lg:min-h-10 lg:px-4 lg:py-2.5 lg:text-sm ${
@@ -482,6 +525,12 @@ export default function ProductVariantPicker({
                         {footwearInventory
                           ? getDisplaySize(item.size, sizeRegion)
                           : item.size}
+
+                        {isPreorderOnly(item) && (
+                          <span className="ml-1 text-[10px] opacity-70">
+                            Pre-order
+                          </span>
+                        )}
                       </button>
                     );
                   })}

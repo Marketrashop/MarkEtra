@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-import {
-  PRODUCT_STATUSES,
-} from "@/constants/product-status";
+import { PRODUCT_STATUSES } from "@/constants/product-status";
 
 export const PRODUCT_VARIANT_TYPES = [
   "DEFAULT",
@@ -14,434 +12,237 @@ export const PRODUCT_VARIANT_TYPES = [
   "OTHER",
 ] as const;
 
-export type ProductVariantType =
-  (typeof PRODUCT_VARIANT_TYPES)[number];
+export type ProductVariantType = (typeof PRODUCT_VARIANT_TYPES)[number];
 
-export const productImageSchema =
-  z.object({
-    imageKey: z
-      .string()
-      .trim()
-      .min(
-        1,
-        "Product image is required.",
-      ),
+export const productImageSchema = z.object({
+  imageKey: z.string().trim().min(1, "Product image is required."),
 
-    altText: z
-      .string()
-      .trim()
-      .max(255)
-      .optional()
-      .or(z.literal("")),
+  altText: z.string().trim().max(255).optional().or(z.literal("")),
 
-    isPrimary: z
-      .boolean()
-      .default(false),
+  isPrimary: z.boolean().default(false),
 
-    sortOrder: z
-      .number()
-      .int()
-      .min(0)
-      .default(0),
+  sortOrder: z.number().int().min(0).default(0),
+});
+
+export const productVariantImageSchema = z.object({
+  id: z.string().cuid().optional(),
+
+  imageKey: z.string().trim().min(1, "Variant image is required."),
+
+  altText: z.string().trim().max(255).optional().or(z.literal("")),
+
+  sortOrder: z.number().int().min(0).default(0),
+
+  isPrimary: z.boolean().default(false),
+});
+
+export const productVariantSizeSchema = z.object({
+  id: z.string().cuid().optional(),
+
+  size: z.string().trim().max(100).optional().or(z.literal("")),
+
+  sku: z.string().trim().max(100).optional().or(z.literal("")),
+
+  price: z.number().nonnegative().nullable().optional(),
+
+  stock: z.number().int().min(0, "Stock cannot be negative."),
+
+  reservedStock: z.number().int().min(0).default(0),
+
+  incomingStock: z.number().int().min(0).default(0),
+
+  allowPreorder: z.boolean().default(false),
+});
+
+export const productVariantSchema = z.object({
+  id: z.string().cuid().optional(),
+
+  type: z.enum(PRODUCT_VARIANT_TYPES),
+
+  label: z.string().trim().max(100).optional().or(z.literal("")),
+
+  images: z
+    .array(productVariantImageSchema)
+    .max(4, "A variant can have a maximum of 4 images.")
+    .default([]),
+
+  sizes: z
+    .array(productVariantSizeSchema)
+    .min(1, "At least one inventory option is required."),
+});
+
+/**
+ * Your database has unique constraints on (productId, label) and
+ * (variantId, size). Catching duplicates here gives the admin a clear
+ * message instead of a failed save.
+ *
+ * Attached to the `variants` array (not the whole product object) so
+ * `createProductSchema.partial()` keeps working for updates.
+ */
+function rejectDuplicateVariants(
+  variants: z.output<typeof productVariantSchema>[],
+  ctx: z.RefinementCtx,
+) {
+  const labels = new Set<string>();
+
+  variants.forEach((variant, variantIndex) => {
+    const labelKey = (variant.label ?? "").trim().toLowerCase();
+
+    if (labelKey) {
+      if (labels.has(labelKey)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [variantIndex, "label"],
+          message: `Duplicate variant "${variant.label}". Each color or option must be unique.`,
+        });
+      }
+
+      labels.add(labelKey);
+    }
+
+    const sizes = new Set<string>();
+
+    variant.sizes.forEach((size, sizeIndex) => {
+      const sizeKey = (size.size ?? "").trim().toLowerCase();
+
+      if (!sizeKey) {
+        return;
+      }
+
+      if (sizes.has(sizeKey)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [variantIndex, "sizes", sizeIndex, "size"],
+          message: `Duplicate option "${size.size}" in ${
+            variant.label || `variant ${variantIndex + 1}`
+          }.`,
+        });
+      }
+
+      sizes.add(sizeKey);
+    });
   });
+}
 
-export const productVariantImageSchema =
-  z.object({
-    id: z
-      .string()
-      .cuid()
-      .optional(),
+export const productSpecificationSchema = z.object({
+  name: z.string().trim().min(1, "Specification name is required.").max(100),
 
-    imageKey: z
-      .string()
-      .trim()
-      .min(
-        1,
-        "Variant image is required.",
-      ),
+  value: z.string().trim().min(1, "Specification value is required.").max(500),
 
-    altText: z
-      .string()
-      .trim()
-      .max(255)
-      .optional()
-      .or(z.literal("")),
+  sortOrder: z.number().int().min(0).default(0),
+});
 
-    sortOrder: z
-      .number()
-      .int()
-      .min(0)
-      .default(0),
+export const productReviewSchema = z.object({
+  customerName: z.string().trim().min(2, "Customer name is required.").max(100),
 
-    isPrimary: z
-      .boolean()
-      .default(false),
-  });
+  rating: z
+    .number()
+    .int()
+    .min(1, "Rating must be at least 1.")
+    .max(5, "Rating cannot exceed 5."),
 
-export const productVariantSizeSchema =
-  z.object({
-    id: z
-      .string()
-      .cuid()
-      .optional(),
+  title: z.string().trim().max(255).optional().or(z.literal("")),
 
-    size: z
-      .string()
-      .trim()
-      .max(100)
-      .optional()
-      .or(z.literal("")),
+  comment: z.string().trim().min(5, "Review is required.").max(5000),
 
-    sku: z
-      .string()
-      .trim()
-      .max(100)
-      .optional()
-      .or(z.literal("")),
+  verifiedPurchase: z.boolean().default(false),
 
-    price: z
-      .number()
-      .nonnegative()
-      .nullable()
-      .optional(),
+  sortOrder: z.number().int().min(0).default(0),
+});
 
-    stock: z
-      .number()
-      .int()
-      .min(
-        0,
-        "Stock cannot be negative.",
-      ),
+export const createProductSchema = z.object({
+  name: z.string().trim().min(2, "Product name is required.").max(200),
 
-    reservedStock: z
-      .number()
-      .int()
-      .min(0)
-      .default(0),
-
-    incomingStock: z
-      .number()
-      .int()
-      .min(0)
-      .default(0),
-
-    allowPreorder: z
-      .boolean()
-      .default(false),
-  });
-
-export const productVariantSchema =
-  z.object({
-    id: z
-      .string()
-      .cuid()
-      .optional(),
-
-    type: z.enum(
-      PRODUCT_VARIANT_TYPES,
+  slug: z
+    .string()
+    .trim()
+    .min(2, "Slug is required.")
+    .max(200)
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      "Slug must contain only lowercase letters, numbers, and hyphens.",
     ),
 
-    label: z
-      .string()
-      .trim()
-      .max(100)
-      .optional()
-      .or(z.literal("")),
+  description: z.string().trim().min(10, "Description is required."),
 
-    images: z
-      .array(
-        productVariantImageSchema,
-      )
-      .max(
-        4,
-        "A variant can have a maximum of 4 images.",
-      )
-      .default([]),
+  sku: z.string().trim().max(100).optional().or(z.literal("")),
 
-    sizes: z
-      .array(
-        productVariantSizeSchema,
-      )
-      .min(
-        1,
-        "At least one inventory option is required.",
-      ),
-  });
+  price: z.number().nonnegative(),
 
-export const productSpecificationSchema =
-  z.object({
-    name: z
-      .string()
-      .trim()
-      .min(
-        1,
-        "Specification name is required.",
-      )
-      .max(100),
+  compareAtPrice: z.number().nonnegative().nullable().optional(),
 
-    value: z
-      .string()
-      .trim()
-      .min(
-        1,
-        "Specification value is required.",
-      )
-      .max(500),
+  initialRating: z
+    .number()
+    .min(0, "Rating cannot be below 0.")
+    .max(5, "Rating cannot exceed 5.")
+    .default(0),
 
-    sortOrder: z
-      .number()
-      .int()
-      .min(0)
-      .default(0),
-  });
+  featured: z.boolean().default(false),
 
-export const productReviewSchema =
-  z.object({
-    customerName: z
-      .string()
-      .trim()
-      .min(
-        2,
-        "Customer name is required.",
-      )
-      .max(100),
+  status: z.enum(PRODUCT_STATUSES).default("DRAFT"),
 
-    rating: z
-      .number()
-      .int()
-      .min(
-        1,
-        "Rating must be at least 1.",
-      )
-      .max(
-        5,
-        "Rating cannot exceed 5.",
-      ),
+  metaTitle: z.string().trim().max(255).optional().or(z.literal("")),
 
-    title: z
-      .string()
-      .trim()
-      .max(255)
-      .optional()
-      .or(z.literal("")),
+  metaDescription: z.string().trim().max(500).optional().or(z.literal("")),
 
-    comment: z
-      .string()
-      .trim()
-      .min(
-        5,
-        "Review is required.",
-      )
-      .max(5000),
+  categoryIds: z
+    .array(z.string().min(1))
+    .min(1, "Select at least one category."),
 
-    verifiedPurchase: z
-      .boolean()
-      .default(false),
+  images: z
+    .array(productImageSchema)
+    .min(1, "At least one product image is required."),
 
-    sortOrder: z
-      .number()
-      .int()
-      .min(0)
-      .default(0),
-  });
+  variants: z
+    .array(productVariantSchema)
+    .superRefine(rejectDuplicateVariants)
+    .default([]),
 
-export const createProductSchema =
-  z.object({
-    name: z
-      .string()
-      .trim()
-      .min(
-        2,
-        "Product name is required.",
-      )
-      .max(200),
+  specifications: z.array(productSpecificationSchema).default([]),
 
-    slug: z
-      .string()
-      .trim()
-      .min(
-        2,
-        "Slug is required.",
-      )
-      .max(200)
-      .regex(
-        /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-        "Slug must contain only lowercase letters, numbers, and hyphens.",
-      ),
+  reviews: z.array(productReviewSchema).default([]),
+});
 
-    description: z
-      .string()
-      .trim()
-      .min(
-        10,
-        "Description is required.",
-      ),
+export const updateProductSchema = createProductSchema.partial();
 
-    sku: z
-      .string()
-      .trim()
-      .max(100)
-      .optional()
-      .or(z.literal("")),
+export type CreateProductInput = z.input<typeof createProductSchema>;
 
-    price: z
-      .number()
-      .nonnegative(),
+export type CreateProductSchema = z.output<typeof createProductSchema>;
 
-    compareAtPrice: z
-      .number()
-      .nonnegative()
-      .nullable()
-      .optional(),
+export type UpdateProductInput = z.input<typeof updateProductSchema>;
 
-    initialRating: z
-      .number()
-      .min(
-        0,
-        "Rating cannot be below 0.",
-      )
-      .max(
-        5,
-        "Rating cannot exceed 5.",
-      )
-      .default(0),
+export type UpdateProductSchema = z.output<typeof updateProductSchema>;
 
-    featured: z
-      .boolean()
-      .default(false),
+export type ProductImageInput = z.input<typeof productImageSchema>;
 
-    status: z
-      .enum(PRODUCT_STATUSES)
-      .default("DRAFT"),
+export type ProductImageSchema = z.output<typeof productImageSchema>;
 
-    metaTitle: z
-      .string()
-      .trim()
-      .max(255)
-      .optional()
-      .or(z.literal("")),
+export type ProductVariantImageInput = z.input<
+  typeof productVariantImageSchema
+>;
 
-    metaDescription: z
-      .string()
-      .trim()
-      .max(500)
-      .optional()
-      .or(z.literal("")),
+export type ProductVariantImageSchema = z.output<
+  typeof productVariantImageSchema
+>;
 
-categoryIds: z
-  .array(
-    z.string().min(1),
-  )
-  .min(
-    1,
-    "Select at least one category.",
-  ),
+export type ProductVariantInput = z.input<typeof productVariantSchema>;
 
-    images: z
-      .array(productImageSchema)
-      .min(
-        1,
-        "At least one product image is required.",
-      ),
+export type ProductVariantSchema = z.output<typeof productVariantSchema>;
 
-    variants: z
-      .array(
-        productVariantSchema,
-      )
-      .default([]),
+export type ProductVariantSizeInput = z.input<typeof productVariantSizeSchema>;
 
-    specifications: z
-      .array(
-        productSpecificationSchema,
-      )
-      .default([]),
+export type ProductVariantSizeSchema = z.output<
+  typeof productVariantSizeSchema
+>;
 
-    reviews: z
-      .array(
-        productReviewSchema,
-      )
-      .default([]),
-  });
+export type ProductSpecificationInput = z.input<
+  typeof productSpecificationSchema
+>;
 
-export const updateProductSchema =
-  createProductSchema.partial();
+export type ProductSpecificationSchema = z.output<
+  typeof productSpecificationSchema
+>;
 
-export type CreateProductInput =
-  z.input<
-    typeof createProductSchema
-  >;
+export type ProductReviewInput = z.input<typeof productReviewSchema>;
 
-export type CreateProductSchema =
-  z.output<
-    typeof createProductSchema
-  >;
-
-export type UpdateProductInput =
-  z.input<
-    typeof updateProductSchema
-  >;
-
-export type UpdateProductSchema =
-  z.output<
-    typeof updateProductSchema
-  >;
-
-export type ProductImageInput =
-  z.input<
-    typeof productImageSchema
-  >;
-
-export type ProductImageSchema =
-  z.output<
-    typeof productImageSchema
-  >;
-
-export type ProductVariantImageInput =
-  z.input<
-    typeof productVariantImageSchema
-  >;
-
-export type ProductVariantImageSchema =
-  z.output<
-    typeof productVariantImageSchema
-  >;
-
-export type ProductVariantInput =
-  z.input<
-    typeof productVariantSchema
-  >;
-
-export type ProductVariantSchema =
-  z.output<
-    typeof productVariantSchema
-  >;
-
-export type ProductVariantSizeInput =
-  z.input<
-    typeof productVariantSizeSchema
-  >;
-
-export type ProductVariantSizeSchema =
-  z.output<
-    typeof productVariantSizeSchema
-  >;
-
-export type ProductSpecificationInput =
-  z.input<
-    typeof productSpecificationSchema
-  >;
-
-export type ProductSpecificationSchema =
-  z.output<
-    typeof productSpecificationSchema
-  >;
-
-export type ProductReviewInput =
-  z.input<
-    typeof productReviewSchema
-  >;
-
-export type ProductReviewSchema =
-  z.output<
-    typeof productReviewSchema
-  >;
+export type ProductReviewSchema = z.output<typeof productReviewSchema>;

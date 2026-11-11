@@ -1,24 +1,19 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-} from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { toast } from "sonner";
 
-import {
-  FormProvider,
-  useForm,
-} from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+
+import { PRODUCT_STATUSES } from "@/constants/product-status";
 
 import {
-  zodResolver,
-} from "@hookform/resolvers/zod";
-
-import {
-  PRODUCT_STATUSES,
-} from "@/constants/product-status";
+  resolveVariantConfig,
+  validateVariantsForConfig,
+} from "@/constants/variant-config";
 
 import {
   createProductSchema,
@@ -26,111 +21,138 @@ import {
   type CreateProductSchema,
 } from "@/validation/product.validation";
 
-import type {
-  ProductCategory,
-} from "@/types/category.types";
+import type { ProductCategory } from "@/types/category.types";
 
 import ProductImages from "./ProductImages";
 import ProductVariants from "./ProductVariants";
 import ProductReviews from "./ProductReviews";
 import CategoryMultiSelect from "@/components/ui/CategoryMultiSelect";
 
-type FormValues =
-  CreateProductInput;
+type FormValues = CreateProductInput;
 
 type ProductFormProps = {
-  categories:
-    ProductCategory[];
+  categories: ProductCategory[];
 
-  initialValues?:
-    Partial<FormValues>;
+  initialValues?: Partial<FormValues>;
 
   loading?: boolean;
 
   submitLabel?: string;
 
-  onSubmit: (
-    values: FormValues,
-  ) =>
-    | Promise<void>
-    | void;
+  onSubmit: (values: FormValues) => Promise<void> | void;
 };
 
-function slugify(
-  value: string,
-) {
+const inputClass = `
+  h-8 w-full rounded-md border border-[var(--admin-input-border)]
+  bg-[var(--admin-input-bg)] px-2.5 text-[10px]
+  text-[var(--admin-input-text)] outline-none transition
+  focus:border-[var(--admin-input-focus)]
+  sm:h-11 sm:rounded-[var(--admin-input-radius)] sm:px-4 sm:text-sm
+`;
+
+const labelClass = `
+  text-[10px] font-medium text-[var(--admin-title)] sm:text-sm
+`;
+
+const errorClass = `
+  text-[9px] text-[var(--user-danger)] sm:text-xs
+`;
+
+function slugify(value: string) {
   return value
     .toLowerCase()
     .trim()
-    .replace(
-      /[^a-z0-9\s-]/g,
-      "",
-    )
-    .replace(
-      /\s+/g,
-      "-",
-    )
-    .replace(
-      /-+/g,
-      "-",
-    );
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-");
+}
+
+/**
+ * Prisma `Decimal` columns reach the browser as strings ("1909.00").
+ * The zod schema expects real numbers, so convert them when loading a product.
+ */
+function toNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const parsed = Number(value);
+
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Finds the first human readable message inside react-hook-form's nested
+ * errors object (needed for errors like variants[0].sizes[1].size).
+ */
+function firstMessage(node: unknown): string | null {
+  if (!node || typeof node !== "object") {
+    return null;
+  }
+
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "ref") {
+      continue;
+    }
+
+    if (key === "message" && typeof value === "string") {
+      return value;
+    }
+
+    const nested = firstMessage(value);
+
+    if (nested) {
+      return nested;
+    }
+  }
+
+  return null;
 }
 
 export default function ProductForm({
   categories,
   initialValues,
   loading = false,
-  submitLabel =
-    "Save Product",
+  submitLabel = "Save Product",
   onSubmit,
 }: ProductFormProps) {
-  const methods =
-    useForm<
-      CreateProductInput,
-      any,
-      CreateProductSchema
-    >({
-      resolver:
-        zodResolver(
-          createProductSchema,
-        ),
+  const methods = useForm<CreateProductInput, any, CreateProductSchema>({
+    resolver: zodResolver(createProductSchema),
 
-      defaultValues: {
-        name: "",
+    defaultValues: {
+      name: "",
 
-        slug: "",
+      slug: "",
 
-        description: "",
+      description: "",
 
-        sku: "",
+      sku: "",
 
-        price: 0,
+      price: 0,
 
-        compareAtPrice:
-          null,
+      compareAtPrice: null,
 
-        initialRating: 0,
+      initialRating: 0,
 
-        featured: false,
+      featured: false,
 
-        status: "ACTIVE",
+      status: "ACTIVE",
 
-        metaTitle: "",
+      metaTitle: "",
 
-        metaDescription:
-          "",
+      metaDescription: "",
 
-        categoryIds: [],
+      categoryIds: [],
 
-        images: [],
+      images: [],
 
-        variants: [],
+      variants: [],
 
-        specifications: [],
+      specifications: [],
 
-        reviews: [],
-      },
-    });
+      reviews: [],
+    },
+  });
 
   const {
     register,
@@ -143,70 +165,49 @@ export default function ProductForm({
 
     reset,
 
-    formState: {
-      errors,
-    },
+    formState: { errors },
   } = methods;
 
-  const slugEditedRef =
-    useRef(false);
+  const slugEditedRef = useRef(false);
 
-  const name =
-    watch("name");
+  const name = watch("name");
 
-  const slug =
-    watch("slug");
+  const slug = watch("slug");
 
-  const categoryIds =
-    watch("categoryIds") ?? [];
+  const categoryIds = watch("categoryIds") ?? [];
 
   useEffect(() => {
     register("categoryIds");
-  }, [
-    register,
-  ]);
+  }, [register]);
 
-  const selectedCategory =
-    categories.find((category) =>
-      categoryIds.includes(
-        category.id,
-      ),
-    );
+  // Uses ALL selected categories (not just the first) to decide which
+  // variant layout the admin sees: color + storage, sizes, footwear, etc.
+  const selectedSlugsKey = categories
+    .filter((category) => categoryIds.includes(category.id))
+    .map((category) => category.slug)
+    .join("|");
 
-  const selectedCategorySlug =
-    selectedCategory?.slug ??
-    "";
+  const variantConfig = useMemo(
+    () =>
+      resolveVariantConfig(selectedSlugsKey ? selectedSlugsKey.split("|") : []),
+    [selectedSlugsKey],
+  );
 
   useEffect(() => {
     if (!slug) {
-      slugEditedRef.current =
-        false;
+      slugEditedRef.current = false;
     }
 
-    if (
-      slugEditedRef.current
-    ) {
+    if (slugEditedRef.current) {
       return;
     }
 
-    setValue(
-      "slug",
-      slugify(
-        name ?? "",
-      ),
-      {
-        shouldDirty:
-          true,
+    setValue("slug", slugify(name ?? ""), {
+      shouldDirty: true,
 
-        shouldValidate:
-          true,
-      },
-    );
-  }, [
-    name,
-    slug,
-    setValue,
-  ]);
+      shouldValidate: true,
+    });
+  }, [name, slug, setValue]);
 
   useEffect(() => {
     if (!initialValues) {
@@ -214,261 +215,112 @@ export default function ProductForm({
     }
 
     reset({
-      name:
-        initialValues.name ??
-        "",
+      name: initialValues.name ?? "",
 
-      slug:
-        initialValues.slug ??
-        "",
+      slug: initialValues.slug ?? "",
 
-      description:
-        initialValues.description ??
-        "",
+      description: initialValues.description ?? "",
 
-      sku:
-        initialValues.sku ??
-        "",
+      sku: initialValues.sku ?? "",
 
-      price:
-        initialValues.price ??
-        0,
+      price: toNumberOrNull(initialValues.price) ?? 0,
 
-      compareAtPrice:
-        initialValues.compareAtPrice ??
-        null,
+      compareAtPrice: toNumberOrNull(initialValues.compareAtPrice),
 
-      initialRating:
-        initialValues.initialRating ??
-        0,
+      initialRating: toNumberOrNull(initialValues.initialRating) ?? 0,
 
-      featured:
-        initialValues.featured ??
-        false,
+      featured: initialValues.featured ?? false,
 
-      status:
-        initialValues.status ??
-        "ACTIVE",
+      status: initialValues.status ?? "ACTIVE",
 
-      metaTitle:
-        initialValues.metaTitle ??
-        "",
+      metaTitle: initialValues.metaTitle ?? "",
 
-      metaDescription:
-        initialValues.metaDescription ??
-        "",
+      metaDescription: initialValues.metaDescription ?? "",
 
-      categoryIds:
-        initialValues.categoryIds ??
-        [],
+      categoryIds: initialValues.categoryIds ?? [],
 
-      images:
-        initialValues.images ??
-        [],
+      images: initialValues.images ?? [],
 
-      variants:
-        initialValues.variants ??
-        [],
+      variants: (initialValues.variants ?? []).map((variant) => ({
+        ...variant,
 
-      specifications:
-        initialValues.specifications ??
-        [],
+        sizes: (variant.sizes ?? []).map((size) => ({
+          ...size,
 
-      reviews:
-        initialValues.reviews ??
-        [],
+          price: toNumberOrNull(size.price),
+        })),
+      })),
+
+      specifications: initialValues.specifications ?? [],
+
+      reviews: initialValues.reviews ?? [],
     });
-  }, [
-    initialValues,
-    reset,
-  ]);
+  }, [initialValues, reset]);
 
   return (
-    <FormProvider
-      {...methods}
-    >
+    <FormProvider {...methods}>
       <form
         onSubmit={handleSubmit(
-          onSubmit,
-          (
-            submitErrors,
-          ) => {
-            const firstError =
-              Object.values(
-                submitErrors,
-              )[0];
+          async (values) => {
+            const problem = validateVariantsForConfig(
+              values.variants ?? [],
+              variantConfig,
+            );
 
-            const message =
-              firstError?.message;
+            if (problem) {
+              toast.error(problem);
 
+              return;
+            }
+
+            await onSubmit(values);
+          },
+          (submitErrors) => {
             toast.error(
-              typeof message ===
-                "string"
-                ? message
-                : "Please fix the highlighted fields before submitting.",
+              firstMessage(submitErrors) ??
+                "Please fix the highlighted fields before submitting.",
             );
           },
         )}
-        className="
-          flex
-          flex-col
-          gap-4
-          sm:gap-[var(--space-xl)]
-        "
+        className="flex flex-col gap-4 sm:gap-[var(--space-xl)]"
       >
-        <section
-          className="
-            grid
-            gap-3
-            lg:grid-cols-2
-            sm:gap-[var(--space-lg)]
-          "
-        >
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="name"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+        <section className="grid gap-3 lg:grid-cols-2 sm:gap-[var(--space-lg)]">
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="name" className={labelClass}>
               Product Name
             </label>
 
             <input
               id="name"
               placeholder="Premium Hoodie"
-              {...register(
-                "name",
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
+              {...register("name")}
+              className={inputClass}
             />
 
-            {errors.name && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.name
-                    .message
-                }
-              </p>
-            )}
+            {errors.name && <p className={errorClass}>{errors.name.message}</p>}
           </div>
 
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="slug"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="slug" className={labelClass}>
               Slug
             </label>
 
             <input
               id="slug"
               placeholder="premium-hoodie"
-              {...register(
-                "slug",
-                {
-                  onChange:
-                    (
-                      event,
-                    ) => {
-                      slugEditedRef.current =
-                        event.target.value.trim() !==
-                        "";
-                    },
+              {...register("slug", {
+                onChange: (event) => {
+                  slugEditedRef.current = event.target.value.trim() !== "";
                 },
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
+              })}
+              className={inputClass}
             />
 
-            {errors.slug && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.slug
-                    .message
-                }
-              </p>
-            )}
+            {errors.slug && <p className={errorClass}>{errors.slug.message}</p>}
           </div>
 
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="categoryIds"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="categoryIds" className={labelClass}>
               Category
             </label>
 
@@ -476,111 +328,36 @@ export default function ProductForm({
               options={categories}
               value={categoryIds}
               onChange={(value) =>
-                setValue(
-                  "categoryIds",
-                  value,
-                  {
-                    shouldDirty:
-                      true,
-                    shouldValidate:
-                      true,
-                  },
-                )
+                setValue("categoryIds", value, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
               }
             />
 
             {errors.categoryIds && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.categoryIds
-                    .message
-                }
-              </p>
+              <p className={errorClass}>{errors.categoryIds.message}</p>
             )}
           </div>
 
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="sku"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="sku" className={labelClass}>
               SKU
             </label>
 
             <input
               id="sku"
               placeholder="HD001"
-              {...register(
-                "sku",
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
+              {...register("sku")}
+              className={inputClass}
             />
 
-            {errors.sku && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.sku
-                    .message
-                }
-              </p>
-            )}
+            {errors.sku && <p className={errorClass}>{errors.sku.message}</p>}
           </div>
         </section>
 
-        <div
-          className="
-            space-y-1
-            sm:space-y-2
-          "
-        >
-          <label
-            htmlFor="description"
-            className="
-              text-[10px]
-              font-medium
-              text-[var(--admin-title)]
-              sm:text-sm
-            "
-          >
+        <div className="space-y-1 sm:space-y-2">
+          <label htmlFor="description" className={labelClass}>
             Description
           </label>
 
@@ -588,72 +365,25 @@ export default function ProductForm({
             id="description"
             rows={5}
             placeholder="Write a detailed product description..."
-            {...register(
-              "description",
-            )}
+            {...register("description")}
             className="
-              min-h-[110px]
-              w-full
-              resize-none
-              rounded-md
-              border
-              border-[var(--admin-input-border)]
-              bg-[var(--admin-input-bg)]
-              px-2.5
-              py-2
-              text-[10px]
-              text-[var(--admin-input-text)]
-              outline-none
-              transition
-              focus:border-[var(--admin-input-focus)]
-              sm:min-h-0
-              sm:rounded-[var(--admin-input-radius)]
-              sm:px-4
-              sm:py-3
-              sm:text-sm
+              min-h-[110px] w-full resize-none rounded-md border
+              border-[var(--admin-input-border)] bg-[var(--admin-input-bg)]
+              px-2.5 py-2 text-[10px] text-[var(--admin-input-text)]
+              outline-none transition focus:border-[var(--admin-input-focus)]
+              sm:min-h-0 sm:rounded-[var(--admin-input-radius)] sm:px-4
+              sm:py-3 sm:text-sm
             "
           />
 
           {errors.description && (
-            <p
-              className="
-                text-[9px]
-                text-[var(--user-danger)]
-                sm:text-xs
-              "
-            >
-              {
-                errors.description
-                  .message
-              }
-            </p>
+            <p className={errorClass}>{errors.description.message}</p>
           )}
         </div>
 
-        <section
-          className="
-            grid
-            gap-3
-            sm:grid-cols-2
-            xl:grid-cols-4
-            sm:gap-[var(--space-lg)]
-          "
-        >
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="price"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 sm:gap-[var(--space-lg)]">
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="price" className={labelClass}>
               Product Price
             </label>
 
@@ -662,64 +392,19 @@ export default function ProductForm({
               type="number"
               min="0"
               step="0.01"
-              {...register(
-                "price",
-                {
-                  valueAsNumber:
-                    true,
-                },
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
+              {...register("price", {
+                valueAsNumber: true,
+              })}
+              className={inputClass}
             />
 
             {errors.price && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.price
-                    .message
-                }
-              </p>
+              <p className={errorClass}>{errors.price.message}</p>
             )}
           </div>
 
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="compareAtPrice"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="compareAtPrice" className={labelClass}>
               Discounted Amount
             </label>
 
@@ -728,72 +413,20 @@ export default function ProductForm({
               type="number"
               min="0"
               step="0.01"
-              {...register(
-                "compareAtPrice",
-                {
-                  setValueAs:
-                    (
-                      value,
-                    ) =>
-                      value ===
-                      ""
-                        ? null
-                        : Number(
-                            value,
-                          ),
-                },
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
+              {...register("compareAtPrice", {
+                setValueAs: (value) =>
+                  value === "" ? null : Number(value),
+              })}
+              className={inputClass}
             />
 
             {errors.compareAtPrice && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.compareAtPrice
-                    .message
-                }
-              </p>
+              <p className={errorClass}>{errors.compareAtPrice.message}</p>
             )}
           </div>
 
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="initialRating"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="initialRating" className={labelClass}>
               Product Rating
             </label>
 
@@ -803,266 +436,93 @@ export default function ProductForm({
               min="0"
               max="5"
               step="0.1"
-              {...register(
-                "initialRating",
-                {
-                  valueAsNumber:
-                    true,
-                },
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
+              {...register("initialRating", {
+                valueAsNumber: true,
+              })}
+              className={inputClass}
             />
 
-            <p
-              className="
-                text-[9px]
-                leading-3.5
-                text-[var(--admin-muted)]
-                sm:text-[11px]
-                sm:leading-4
-              "
-            >
-              Optional rating from 0 to 5.
-              This is separate from customer
+            <p className="text-[9px] leading-3.5 text-[var(--admin-muted)] sm:text-[11px] sm:leading-4">
+              Optional rating from 0 to 5. This is separate from customer
               reviews.
             </p>
 
             {errors.initialRating && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.initialRating
-                    .message
-                }
-              </p>
+              <p className={errorClass}>{errors.initialRating.message}</p>
             )}
           </div>
 
-          <div
-            className="
-              space-y-1
-              sm:space-y-2
-            "
-          >
-            <label
-              htmlFor="status"
-              className="
-                text-[10px]
-                font-medium
-                text-[var(--admin-title)]
-                sm:text-sm
-              "
-            >
+          <div className="space-y-1 sm:space-y-2">
+            <label htmlFor="status" className={labelClass}>
               Status
             </label>
 
-            <select
-              id="status"
-              {...register(
-                "status",
-              )}
-              className="
-                h-8
-                w-full
-                rounded-md
-                border
-                border-[var(--admin-input-border)]
-                bg-[var(--admin-input-bg)]
-                px-2.5
-                text-[10px]
-                text-[var(--admin-input-text)]
-                outline-none
-                transition
-                focus:border-[var(--admin-input-focus)]
-                sm:h-11
-                sm:rounded-[var(--admin-input-radius)]
-                sm:px-4
-                sm:text-sm
-              "
-            >
-              {PRODUCT_STATUSES.map(
-                (
-                  status,
-                ) => (
-                  <option
-                    key={status}
-                    value={status}
-                  >
-                    {status}
-                  </option>
-                ),
-              )}
+            <select id="status" {...register("status")} className={inputClass}>
+              {PRODUCT_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
             </select>
 
             {errors.status && (
-              <p
-                className="
-                  text-[9px]
-                  text-[var(--user-danger)]
-                  sm:text-xs
-                "
-              >
-                {
-                  errors.status
-                    .message
-                }
-              </p>
+              <p className={errorClass}>{errors.status.message}</p>
             )}
           </div>
         </section>
 
-        <label
-          className="
-            inline-flex
-            items-center
-            gap-2
-            text-[10px]
-            font-medium
-            text-[var(--admin-title)]
-            sm:gap-3
-            sm:text-sm
-          "
-        >
+        <label className="inline-flex items-center gap-2 text-[10px] font-medium text-[var(--admin-title)] sm:gap-3 sm:text-sm">
           <input
             type="checkbox"
-            {...register(
-              "featured",
-            )}
-            className="
-              h-3
-              w-3
-              sm:h-4
-              sm:w-4
-            "
+            {...register("featured")}
+            className="h-3 w-3 sm:h-4 sm:w-4"
           />
 
           Featured Product
         </label>
 
         <ProductImages
-          value={
-            watch(
-              "images",
-            ) ?? []
-          }
-          disabled={
-            loading
-          }
-          onChange={(
-            images,
-          ) =>
-            setValue(
-              "images",
-              images,
-              {
-                shouldDirty:
-                  true,
+          value={watch("images") ?? []}
+          disabled={loading}
+          onChange={(images) =>
+            setValue("images", images, {
+              shouldDirty: true,
 
-                shouldValidate:
-                  true,
-              },
-            )
+              shouldValidate: true,
+            })
           }
         />
 
         <ProductVariants
-          value={
-            watch(
-              "variants",
-            ) ?? []
-          }
-          categorySlug={
-            selectedCategorySlug
-          }
-          disabled={
-            loading
-          }
-          onChange={(
-            variants,
-          ) =>
-            setValue(
-              "variants",
-              variants,
-              {
-                shouldDirty:
-                  true,
+          value={watch("variants") ?? []}
+          config={variantConfig}
+          disabled={loading}
+          onChange={(variants) =>
+            setValue("variants", variants, {
+              shouldDirty: true,
 
-                shouldValidate:
-                  true,
-              },
-            )
+              shouldValidate: true,
+            })
           }
         />
 
-        <ProductReviews
-          disabled={
-            loading
-          }
-        />
+        <ProductReviews disabled={loading} />
 
-        <div
-          className="
-            flex
-            justify-end
-            pt-1
-            sm:pt-[var(--space-md)]
-          "
-        >
+        <div className="flex justify-end pt-1 sm:pt-[var(--space-md)]">
           <button
             type="submit"
-            disabled={
-              loading
-            }
+            disabled={loading}
             className="
-              inline-flex
-              h-8
-              items-center
-              justify-center
-              rounded-md
-              bg-[#4F46E5]
-              px-3
-              text-[10px]
-              font-medium
-              text-white
-              transition-colors
-              hover:bg-[#4338CA]
-              focus:outline-none
-              focus:ring-2
-              focus:ring-[#6366F1]
-              focus:ring-offset-2
-              disabled:pointer-events-none
-              disabled:opacity-60
-              sm:h-11
-              sm:rounded-[var(--admin-input-radius)]
-              sm:px-5
+              inline-flex h-8 items-center justify-center rounded-md
+              bg-[#4F46E5] px-3 text-[10px] font-medium text-white
+              transition-colors hover:bg-[#4338CA] focus:outline-none
+              focus:ring-2 focus:ring-[#6366F1] focus:ring-offset-2
+              disabled:pointer-events-none disabled:opacity-60
+              sm:h-11 sm:rounded-[var(--admin-input-radius)] sm:px-5
               sm:text-sm
             "
           >
-            {loading
-              ? "Saving..."
-              : submitLabel}
+            {loading ? "Saving..." : submitLabel}
           </button>
         </div>
       </form>
