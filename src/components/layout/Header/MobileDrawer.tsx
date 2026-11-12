@@ -41,20 +41,26 @@ const {
 
   return (
     <>
+      {/*
+        `invisible` while closed (instead of only opacity-0) so mobile Safari
+        does not see a full-screen fixed black layer and tint its bars from it.
+        Visibility is transitioned together with opacity so the fade-out
+        still plays.
+      */}
       <div
         onClick={onClose}
-        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 lg:hidden ${
+        className={`fixed inset-0 z-40 bg-black/50 transition-[opacity,visibility] duration-300 lg:hidden ${
           isOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
+            ? "pointer-events-auto visible opacity-100"
+            : "pointer-events-none invisible opacity-0"
         }`}
       />
 
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-screen w-[85%] max-w-sm flex-col bg-[var(--background)] shadow-2xl transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed left-0 top-0 z-50 flex h-screen w-[85%] max-w-sm flex-col bg-[var(--background)] shadow-2xl transition-[transform,visibility] duration-300 ease-in-out lg:hidden ${
           isOpen
-            ? "translate-x-0"
-            : "-translate-x-full"
+            ? "visible translate-x-0"
+            : "invisible -translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] pl-4 pr-5 pt-6 pb-4">

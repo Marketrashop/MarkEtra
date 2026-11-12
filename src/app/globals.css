@@ -2250,7 +2250,7 @@
 
   --surface-navbar: var(--surface-hero);
   --surface-navbar-sticky: #ffffff;
-  --background: oklch(1 0 0);
+  --background: #ffffff;
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -4043,7 +4043,7 @@
    WHOLE/ENTIRE ADMIN LAYOUT CONTROL
    ======================================================================================================================================================================================================== */
 
---admin-page-bg: #101946
+--admin-page-bg: #101946;
 --admin-page-padding: 1.5rem;
 --admin-page-gap: 1.5rem;
 
@@ -4504,13 +4504,16 @@ html {
   scroll-behavior: smooth;
 }
 
+html {
+  background-color: var(--background);
+}
+
 body {
   margin: 0;
   overflow-x: hidden;
   font-family: var(--font-poppins);
-  transition:
-    background-color var(--transition-normal),
-    color var(--transition-normal);
+  background-color: var(--background);
+  transition: color var(--transition-normal);
 }
 
 button,
@@ -4993,3 +4996,8 @@ main {
     transform: none;
   }
 }
+
+
+
+:root { color-scheme: light; }
+[data-theme="blue"] { color-scheme: dark; }

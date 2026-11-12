@@ -12,6 +12,7 @@ import {
 import AppProvider from "@/components/providers/AppProvider";
 import { AppPreloader } from "@/components/ui/Preloader";
 import AppToaster from "@/components/ui/AppToaster";
+import ThemeColorSync from "@/components/ui/ThemeColorSync";
 import { SITE } from "@/constants/site";
 import { cn } from "@/lib/utils";
 import NavigationLoaderProvider from "@/components/ui/Preloader/NavigationLoaderProvider";
@@ -79,8 +80,10 @@ export const metadata: Metadata = {
   },
 };
 
+// Blue is the default theme, so the server-rendered value is the blue
+// background. ThemeColorSync rewrites it whenever the theme changes.
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#101946",
 };
 
 export default function RootLayout({
@@ -97,6 +100,22 @@ export default function RootLayout({
         geist.variable,
       )}
     >
+      <head>
+        <link
+          rel="preload"
+          as="image"
+          href="/assets/images/home/hero-background-blue-mobile.webp"
+          media="(max-width: 768px)"
+          fetchPriority="high"
+        />
+        <link
+          rel="preload"
+          as="image"
+          href="/assets/images/home/hero-background-blue.webp"
+          media="(min-width: 769px)"
+          fetchPriority="high"
+        />
+      </head>
 
       <body
         className={`${poppins.variable} antialiased`}
@@ -104,6 +123,8 @@ export default function RootLayout({
         <MetaPixel />
 
         <AppProvider>
+          <ThemeColorSync />
+
           <NavigationLoaderProvider>
             <AppSearch />
 

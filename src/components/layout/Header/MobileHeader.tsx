@@ -19,12 +19,15 @@ export default function MobileHeader({
   isOpen,
   sticky = false,
 }: MobileHeaderProps) {
+  // The sticky header is fixed to the top of the screen, so mobile Safari
+  // uses its background to tint the status bar. It must be a solid color
+  // (no transparency or backdrop blur) or the tint comes out wrong.
   const content = (
     <div
       className={cn(
         "flex items-center justify-between px-4",
         sticky
-          ? "h-16 bg-[var(--background)]/95 backdrop-blur-lg shadow-lg"
+          ? "h-16 bg-[var(--background)] shadow-lg"
           : "h-[70px] bg-[var(--background)]"
       )}
     >
@@ -33,10 +36,10 @@ export default function MobileHeader({
       <div className="flex items-center gap-1.5">
         <HeaderIcons />
 
-<MobileMenuButton
-  onClick={onMenuClick}
-  isOpen={isOpen}
-/>
+        <MobileMenuButton
+          onClick={onMenuClick}
+          isOpen={isOpen}
+        />
       </div>
     </div>
   );
