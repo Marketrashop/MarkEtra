@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import NavigationLoaderProvider from "@/components/ui/Preloader/NavigationLoaderProvider";
 import MetaPixel from "@/components/MetaPixel";
 import LiveChat from "@/components/help/LiveChat";
+import CookieConsent from "@/components/CookieConsent";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -80,8 +81,6 @@ export const metadata: Metadata = {
   },
 };
 
-// Blue is the default theme, so the server-rendered value is the blue
-// background. ThemeColorSync rewrites it whenever the theme changes.
 export const viewport: Viewport = {
   themeColor: "#101946",
 };
@@ -131,6 +130,7 @@ export default function RootLayout({
             <AppPreloader>
               {children}
               <LiveChat />
+              <CookieConsent />
             </AppPreloader>
 
             <AppToaster />

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useNavigationLoader } from "@/components/ui/Preloader";
 
 import { Container } from "@/components/layout";
+import { openCookieSettings } from "@/lib/consent";
 
 const legalLinks = [
   {
@@ -68,6 +69,23 @@ export default function FooterBottom() {
                   </Link>
                 </li>
               ))}
+
+              <li className="flex items-center">
+                <span
+                  aria-hidden="true"
+                  className="mx-4 text-lg font-bold leading-none text-[var(--foreground)]"
+                >
+                  •
+                </span>
+
+                <button
+                  type="button"
+                  onClick={openCookieSettings}
+                  className="text-sm text-[var(--foreground-muted)] transition-colors duration-200 hover:text-[var(--foreground)]"
+                >
+                  Cookie Settings
+                </button>
+              </li>
             </ul>
           </nav>
         </div>

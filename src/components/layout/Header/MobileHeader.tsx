@@ -19,9 +19,7 @@ export default function MobileHeader({
   isOpen,
   sticky = false,
 }: MobileHeaderProps) {
-  // The sticky header is fixed to the top of the screen, so mobile Safari
-  // uses its background to tint the status bar. It must be a solid color
-  // (no transparency or backdrop blur) or the tint comes out wrong.
+
   const content = (
     <div
       className={cn(

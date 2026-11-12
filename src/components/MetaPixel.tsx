@@ -1,11 +1,26 @@
-
 "use client";
 
+import { useEffect } from "react";
 import Script from "next/script";
+import { useMarketingConsent } from "@/hooks/useConsent";
 
 const PIXEL_ID = "2980525222294141";
 
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 export default function MetaPixel() {
+  const ok = useMarketingConsent();
+
+  useEffect(() => {
+    window.fbq?.("consent", ok ? "grant" : "revoke");
+  }, [ok]);
+
+  if (!ok) return null;
+
   return (
     <Script
       id="meta-pixel"
