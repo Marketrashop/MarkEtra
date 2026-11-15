@@ -29,10 +29,10 @@ export default function CheckoutSubmitButton({
   onSubmit,
   onBlocked,
 }: CheckoutSubmitButtonProps) {
-  const label =
-    paymentMethod ===
-    "CRYPTO"
-      ? "I have Paid"
+  const label = paymentMethod === "CRYPTO"
+    ? "I have Paid"
+    : paymentMethod === "GIFT_CARD"
+      ? "Submit Gift Card"
       : "Pay Now";
 
   function handleClick() {
@@ -99,8 +99,7 @@ export default function CheckoutSubmitButton({
           </>
         ) : (
           <>
-            {paymentMethod ===
-              "CRYPTO" && (
+            {(paymentMethod === "CRYPTO" || paymentMethod === "GIFT_CARD") && (
               <LockKeyhole
                 size={14}
                 strokeWidth={2}
@@ -120,10 +119,11 @@ export default function CheckoutSubmitButton({
           text-[var(--user-text-muted)]
         "
       >
-        {paymentMethod ===
-        "CRYPTO"
-          ? "Confirmation is required after your receipt is uploaded."
-          : "Your wallet will be debited immediately after confirmation."}
+        {paymentMethod === "CRYPTO"
+          ? "Your receipt will be reviewed before the order is processed."
+          : paymentMethod === "GIFT_CARD"
+            ? "Your gift card will be verified before the order is processed."
+            : "Your wallet will be debited immediately after confirmation."}
       </p>
     </div>
   );

@@ -137,25 +137,25 @@ export async function POST(
       );
     }
 
-    const updated =
-      await prisma.deposit.update({
-        where: {
-          id,
-        },
-        data: {
-          status:
-            "REJECTED",
+    const claimed = await prisma.deposit.updateMany({
+      where: { id, status: "PENDING" },
+      data: {
+        status: "REJECTED",
+        giftCardCodeHash: null,
+        reviewNote: parsed.data.adminNote,
+        reviewedAt: new Date(),
+        reviewedById: session.user.id,
+      },
+    });
 
-          reviewNote:
-            parsed.data.adminNote,
+    if (claimed.count !== 1) {
+      return NextResponse.json({ success: false, error: "Deposit has already been reviewed." }, { status: 409 });
+    }
 
-          reviewedAt:
-            new Date(),
-
-          reviewedById:
-            session.user.id,
-        },
-      });
+    const updated = await prisma.deposit.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, amount: true, faceValue: true, reference: true, status: true, reviewNote: true, reviewedAt: true, updatedAt: true },
+    });
 
     return NextResponse.json(
       {

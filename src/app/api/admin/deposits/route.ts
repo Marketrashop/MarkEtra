@@ -49,42 +49,24 @@ export async function GET() {
   try {
     await requireAdmin();
 
-const deposits =
-  await prisma.deposit.findMany({
-    include: {
-      user: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-        },
-      },
-
-      depositMethod: {
-        select: {
-          id: true,
-          name: true,
-          symbol: true,
-          network: true,
-          iconKey: true,
-          walletAddress: true,
-        },
-      },
-
-      reviewer: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-        },
-      },
-    },
-
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
+const deposits = await prisma.deposit.findMany({
+  select: {
+    id: true,
+    amount: true,
+    faceValue: true,
+    reference: true,
+    receiptUrl: true,
+    status: true,
+    reviewNote: true,
+    createdAt: true,
+    reviewedAt: true,
+    user: { select: { id: true, firstName: true, lastName: true, email: true } },
+    depositMethod: { select: { id: true, name: true, symbol: true, network: true, type: true, iconKey: true } },
+    reviewer: { select: { id: true, firstName: true, lastName: true } },
+    giftCardOrder: { select: { id: true, orderNumber: true, total: true, paymentStatus: true } },
+  },
+  orderBy: { createdAt: "desc" },
+});
 
     return NextResponse.json(
       {

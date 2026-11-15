@@ -22,6 +22,10 @@ import type {
 } from "./types";
 
 export type DepositMethodFormValues = {
+  type: "CRYPTO" | "GIFT_CARD";
+  rate: string;
+  minimumAmount: string;
+  maximumAmount: string;
   name: string;
 
   symbol: string;
@@ -56,6 +60,10 @@ type DepositMethodDialogProps = {
 };
 
 const EMPTY_FORM: DepositMethodFormValues = {
+  type: "CRYPTO",
+  rate: "1",
+  minimumAmount: "20",
+  maximumAmount: "",
   name: "",
   symbol: "",
   network: "",
@@ -101,6 +109,10 @@ export default function DepositMethodDialog({
       method
     ) {
       setForm({
+        type: method.type ?? "CRYPTO",
+        rate: String(Number(method.rate ?? 1)),
+        minimumAmount: String(Number(method.minimumAmount ?? 20)),
+        maximumAmount: method.maximumAmount ? String(Number(method.maximumAmount)) : "",
         name: method.name,
 
         symbol: method.symbol,
@@ -323,7 +335,7 @@ export default function DepositMethodDialog({
       if (!response.ok) {
         throw new Error(
           result.error ??
-            "Unable to upload QR code.",
+            form.type === "GIFT_CARD" ? "Unable to upload Gift Card image." : "Unable to upload QR code.",
         );
       }
 
@@ -333,7 +345,7 @@ export default function DepositMethodDialog({
       );
     } catch {
       setQrUploadError(
-        "Unable to upload QR code.",
+        form.type === "GIFT_CARD" ? "Unable to upload Gift Card image." : "Unable to upload QR code.",
       );
     } finally {
       setUploadingQr(false);
@@ -478,6 +490,20 @@ export default function DepositMethodDialog({
                 "
               >
                 <div>
+                  <label className="mb-1.5 block text-xs font-medium">Payment type</label>
+                  <select value={form.type} onChange={(event) => updateField("type", event.target.value as "CRYPTO" | "GIFT_CARD")} className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                    <option value="CRYPTO">Cryptocurrency</option>
+                    <option value="GIFT_CARD">Gift card</option>
+                  </select>
+                </div>
+
+                {form.type === "GIFT_CARD" && <div>
+                  <label className="mb-1.5 block text-xs font-medium">Conversion rate (%)</label>
+                  <input type="number" min="0.01" max="100" step="0.01" value={String(Number(form.rate) * 100)} onChange={(event) => updateField("rate", String(Number(event.target.value) / 100))} required className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                  <p className="mt-1 text-[11px] text-[var(--foreground-muted)]">For example, 80 means a $100 card is credited as $80.</p>
+                </div>}
+
+                <div>
                   <label
                     className="
                       mb-1.5
@@ -486,7 +512,7 @@ export default function DepositMethodDialog({
                       font-medium
                     "
                   >
-                    Coin Name
+                    {form.type === "GIFT_CARD" ? "Gift card brand" : "Coin Name"}
                   </label>
 
                   <input
@@ -556,7 +582,7 @@ export default function DepositMethodDialog({
                       font-medium
                     "
                   >
-                    Network
+                    {form.type === "GIFT_CARD" ? "Card currency (USD only)" : "Network"}
                   </label>
 
                   <input
@@ -581,41 +607,18 @@ export default function DepositMethodDialog({
                   />
                 </div>
 
-                <div>
-                  <label
-                    className="
-                      mb-1.5
-                      block
-                      text-xs
-                      font-medium
-                    "
-                  >
-                    Wallet Address
-                  </label>
+                {form.type === "CRYPTO" && <div>
+                  <label className="mb-1.5 block text-xs font-medium">Wallet Address</label>
+                  <input value={form.walletAddress} onChange={(event) => updateField("walletAddress", event.target.value)} required className="h-10 w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                </div>}
 
-                  <input
-                    value={
-                      form.walletAddress
-                    }
-                    onChange={(event) =>
-                      updateField(
-                        "walletAddress",
-                        event.target.value,
-                      )
-                    }
-                    required
-                    className="
-                      h-10
-                      w-full
-                      min-w-0
-                      rounded-lg
-                      border
-                      border-[var(--border)]
-                      bg-[var(--surface)]
-                      px-3
-                      text-sm
-                    "
-                  />
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">Minimum {form.type === "GIFT_CARD" ? "face value" : "deposit"} (USD)</label>
+                  <input type="number" min="0.01" step="0.01" value={form.minimumAmount} onChange={(event) => updateField("minimumAmount", event.target.value)} required className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium">Maximum {form.type === "GIFT_CARD" ? "face value" : "deposit"} (USD, optional)</label>
+                  <input type="number" min="0.01" step="0.01" value={form.maximumAmount} onChange={(event) => updateField("maximumAmount", event.target.value)} className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
                 </div>
 
                 <div>
@@ -687,7 +690,7 @@ export default function DepositMethodDialog({
                           font-medium
                         "
                       >
-                        Coin Icon
+                        {form.type === "GIFT_CARD" ? "Gift Card Brand Icon" : "Coin Icon"}
                       </label>
 
                       <label
@@ -762,7 +765,7 @@ export default function DepositMethodDialog({
                           font-medium
                         "
                       >
-                        Deposit QR Code
+                        {form.type === "GIFT_CARD" ? "Gift Card Image (Optional)" : "Deposit QR Code (Optional)"}
                       </label>
 
                       <label
@@ -788,7 +791,7 @@ export default function DepositMethodDialog({
                             src={
                               previewQrCode
                             }
-                            alt="Deposit QR Code"
+                            alt={form.type === "GIFT_CARD" ? "Gift Card Image" : "Deposit QR Code"}
                             width={120}
                             height={120}
                             className="
@@ -816,7 +819,7 @@ export default function DepositMethodDialog({
                         >
                           {uploadingQr
                             ? "Uploading..."
-                            : "Click to upload QR code"}
+                            : form.type === "GIFT_CARD" ? "Click to upload Gift Card image" : "Click to upload QR code"}
                         </span>
 
                         <input

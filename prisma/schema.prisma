@@ -181,6 +181,11 @@ model WalletTransaction {
   @@index([createdAt])
 }
 
+enum DepositMethodType {
+  CRYPTO
+  GIFT_CARD
+}
+
 model Deposit {
   id                String             @id @default(uuid()) @db.Uuid
   userId            String             @db.Uuid
@@ -189,6 +194,10 @@ model Deposit {
   amount            Decimal            @db.Decimal(18, 2)
   reference         String             @unique @db.VarChar(100)
   receiptUrl        String?
+  faceValue         Decimal?            @db.Decimal(18, 2)
+  giftCardCodeEnc   String?
+  giftCardPinEnc    String?
+  giftCardCodeHash  String?              @unique @db.VarChar(64)
   status            DepositStatus      @default(PENDING)
   reviewNote        String?
   createdAt         DateTime           @default(now())
@@ -198,6 +207,7 @@ model Deposit {
   reviewer          User?              @relation("DepositReviewer", fields: [reviewedById], references: [id])
   user              User               @relation("UserDeposits", fields: [userId], references: [id], onDelete: Cascade)
   order             Order?
+  giftCardOrder     Order?               @relation("GiftCardOrder")
   walletTransaction WalletTransaction?
 
   @@index([userId])
@@ -207,7 +217,9 @@ model Deposit {
 }
 
 model DepositMethod {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String            @id @default(uuid()) @db.Uuid
+  type          DepositMethodType @default(CRYPTO)
+  rate          Decimal           @default(1) @db.Decimal(10, 6)
   name          String    @db.VarChar(100)
   symbol        String    @db.VarChar(20)
   network       String    @db.VarChar(100)
@@ -731,6 +743,7 @@ model Order {
   walletTransactionId          String?            @unique @db.Uuid
   walletReversalTransactionId  String?            @unique @db.Uuid
   cryptoDepositId              String?            @unique @db.Uuid
+  giftCardDepositId            String?            @unique @db.Uuid
   paidAt                       DateTime?
   createdAt                    DateTime           @default(now())
   updatedAt                    DateTime           @updatedAt
@@ -746,6 +759,7 @@ model Order {
   deliveryState                String?            @db.VarChar(100)
 
   cryptoDeposit             Deposit?             @relation(fields: [cryptoDepositId], references: [id])
+  giftCardDeposit           Deposit?             @relation("GiftCardOrder", fields: [giftCardDepositId], references: [id])
   user                      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   walletReversalTransaction WalletTransaction?   @relation("OrderReversal", fields: [walletReversalTransactionId], references: [id])
   walletTransaction         WalletTransaction?   @relation("OrderPayment", fields: [walletTransactionId], references: [id])
@@ -847,6 +861,7 @@ enum UserStatus {
 enum AuthRequestType {
   EMAIL_VERIFICATION_RESEND
   PASSWORD_RESET
+  GIFT_CARD_SUBMISSION
 }
 
 enum DepositStatus {
@@ -923,6 +938,7 @@ enum ActivityLogAction {
   ORDER_PAYMENT_APPROVED
   ORDER_PAYMENT_REJECTED
   ORDER_STATUS_UPDATED
+  GIFT_CARD_DETAILS_REVEALED
 }
 
 enum KycStatus {
@@ -951,6 +967,7 @@ enum AffiliateListingStatus {
 enum PaymentMethod {
   WALLET
   CRYPTO
+  GIFT_CARD
 }
 
 enum OrderPaymentStatus {

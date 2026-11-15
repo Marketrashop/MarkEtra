@@ -57,7 +57,7 @@ function LoadingSkeleton() {
                 "Icon",
                 "Name",
                 "Symbol",
-                "Network",
+                "Network / Currency",
                 "Min",
                 "Max",
                 "Status",
@@ -328,7 +328,7 @@ export default function DepositMethodsTable({
                     sm:text-xs
                   "
                 >
-                  Network
+                  Network / Currency
                 </th>
 
                 <th
@@ -504,7 +504,8 @@ export default function DepositMethodsTable({
                       sm:text-sm
                     "
                   >
-                    {method.symbol}
+                    <span>{method.symbol}</span>
+                    {method.type === "GIFT_CARD" && <span className="ml-1 text-[10px] text-[var(--admin-muted)]">{(Number(method.rate) * 100).toFixed(2)}%</span>}
                   </td>
 
                   <td

@@ -67,7 +67,7 @@ type TrackingOrder = {
   orderNumber: string;
   status: OrderStatus;
   paymentStatus: string;
-  paymentMethod: "WALLET" | "CRYPTO";
+  paymentMethod: "WALLET" | "CRYPTO" | "GIFT_CARD";
   subtotal: string;
   discount: string;
   total: string;
@@ -683,9 +683,7 @@ export default function OrderTrackingPage() {
                         Method
                       </span>
                       <span className="text-[11px] font-medium text-[var(--user-title)] sm:text-xs">
-                        {order.paymentMethod === "CRYPTO"
-                          ? "Cryptocurrency"
-                          : "Wallet balance"}
+                        {order.paymentMethod === "CRYPTO" ? "Cryptocurrency" : order.paymentMethod === "GIFT_CARD" ? "Gift card" : "Wallet balance"}
                       </span>
                     </div>
 

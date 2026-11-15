@@ -16,12 +16,14 @@ type DepositAmountProps = {
   ) => void;
 
   hidden?: boolean;
+  title?: string;
 };
 
 export default function DepositAmount({
   value,
   onChange,
   hidden = false,
+  title = "Deposit Amount",
 }: DepositAmountProps) {
   const [
     isOtherSelected,
@@ -76,7 +78,7 @@ export default function DepositAmount({
           sm:text-[20px]
         "
       >
-        Deposit Amount
+        {title}
       </h2>
 
       <p

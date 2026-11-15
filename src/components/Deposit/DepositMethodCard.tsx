@@ -103,6 +103,80 @@ export default function DepositMethodCard({
     }
   }
 
+  if (method.type === "GIFT_CARD") {
+    return (
+      <section
+        className="
+          mt-4
+          overflow-hidden
+          rounded-[var(--deposit-method-card-radius)]
+          border
+          border-[var(--deposit-method-card-border)]
+          bg-[var(--deposit-method-card-bg)]
+          shadow-[var(--deposit-method-card-shadow)]
+          transition-all
+          duration-[var(--deposit-method-card-transition)]
+          sm:mt-6
+        "
+      >
+        <div className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-[var(--deposit-method-card-padding)]">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--deposit-method-card-icon-bg)] sm:h-14 sm:w-14 sm:rounded-2xl">
+              <Image src={method.icon} alt={method.name} fill sizes="56px" className="object-contain p-1.5 sm:p-2" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="truncate text-[13px] font-bold text-[var(--deposit-method-card-title)] sm:text-[18px]">{method.name}</h3>
+              <p className="mt-0.5 text-[10px] text-[var(--deposit-method-card-subtitle)] sm:mt-1 sm:text-[14px]">{method.symbol}</p>
+            </div>
+          </div>
+          <div className="self-start rounded-full border border-[var(--deposit-method-card-border)] px-2 py-1 text-[9px] font-medium text-[var(--deposit-method-card-subtitle)] sm:self-auto sm:px-3 sm:py-1.5 sm:text-xs">
+            Gift Card
+          </div>
+        </div>
+
+        <div className="border-t border-[var(--deposit-method-card-border)]">
+          <div className="flex flex-col items-center justify-center p-4 sm:p-8">
+            <div className="text-center">
+              <h3 className="text-[14px] font-bold text-[var(--deposit-qr-title)] sm:text-lg">
+                Gift Card Image
+              </h3>
+              <p className="mt-1 text-[10px] leading-4 text-[var(--deposit-qr-subtitle)] sm:mt-2 sm:text-sm sm:leading-normal">
+                Use this image as a reference for the selected gift card brand.
+              </p>
+            </div>
+
+            <div className="mt-3 flex items-center justify-center sm:mt-6">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={method.id}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex min-h-[180px] min-w-[180px] items-center justify-center overflow-hidden rounded-xl bg-[var(--deposit-qr-bg)] p-1.5 sm:min-h-[240px] sm:min-w-[240px] sm:rounded-2xl sm:p-2"
+                >
+                  {method.giftCardImage ? (
+                    <Image
+                      src={method.giftCardImage}
+                      alt={`${method.name} Gift Card`}
+                      width={220}
+                      height={220}
+                      className="h-[var(--deposit-qr-image-size-mobile)] w-[var(--deposit-qr-image-size-mobile)] rounded-lg object-contain sm:h-[var(--deposit-qr-image-size-desktop)] sm:w-[var(--deposit-qr-image-size-desktop)] sm:rounded-xl"
+                    />
+                  ) : (
+                    <p className="max-w-[180px] px-4 text-center text-[10px] leading-4 text-[var(--deposit-qr-subtitle)] sm:text-xs">
+                      Gift card artwork has not been provided for this method.
+                    </p>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       className="

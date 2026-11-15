@@ -37,6 +37,9 @@ export default function DepositPage() {
     null,
   );
 
+  const [selectedType, setSelectedType] = useState<"CRYPTO" | "GIFT_CARD" | null>(null);
+  const [paymentTypeModalOpen, setPaymentTypeModalOpen] = useState(false);
+
   const {
     showExperience,
   } = useExperience();
@@ -60,6 +63,9 @@ export default function DepositPage() {
     receipt,
     setReceipt,
   ] = useState<File | null>(null);
+
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [giftCardPin, setGiftCardPin] = useState("");
 
   const [
     receiptModalOpen,
@@ -115,6 +121,10 @@ export default function DepositPage() {
           result.data.map(
             (method: any) => ({
               id: method.id,
+              type: method.type,
+              rate: Number(method.rate ?? 1),
+              minimumAmount: Number(method.minimumAmount ?? 0),
+              maximumAmount: method.maximumAmount == null ? null : Number(method.maximumAmount),
               name: method.name,
               symbol: method.symbol,
               address:
@@ -127,6 +137,10 @@ export default function DepositPage() {
                 getCloudinaryImageUrl(
                   method.qrCodeKey,
                 ) ?? "",
+              giftCardImage:
+                method.type === "GIFT_CARD"
+                  ? getCloudinaryImageUrl(method.qrCodeKey) ?? ""
+                  : "",
             }),
           ),
         );
@@ -186,10 +200,8 @@ export default function DepositPage() {
                 deposit.reference,
 
               method: {
-                id:
-                  deposit.depositMethod
-                    .id,
-
+                id: deposit.depositMethod.id,
+                type: deposit.depositMethod.type,
                 name:
                   deposit.depositMethod
                     .name,
@@ -213,6 +225,10 @@ export default function DepositPage() {
                     deposit.depositMethod
                       .qrCodeKey,
                   ) ?? "",
+                giftCardImage:
+                  deposit.depositMethod.type === "GIFT_CARD"
+                    ? getCloudinaryImageUrl(deposit.depositMethod.qrCodeKey) ?? ""
+                    : "",
               },
 
               status:
@@ -288,9 +304,7 @@ export default function DepositPage() {
 
   const createDeposit =
     useCallback(
-      async (
-        receiptUrl: string,
-      ) => {
+      async (receiptUrl?: string) => {
         const response =
           await fetch(
             "/api/deposits/create",
@@ -302,12 +316,15 @@ export default function DepositPage() {
                   "application/json",
               },
 
-              body: JSON.stringify({
+              body: JSON.stringify(selectedMethod?.type === "GIFT_CARD" ? {
+                depositMethodId: selectedMethod.id,
+                faceValue: amount,
+                giftCardCode,
+                giftCardPin: giftCardPin || undefined,
+                receiptUrl,
+              } : {
                 amount,
-
-                depositMethodId:
-                  selectedMethod?.id,
-
+                depositMethodId: selectedMethod?.id,
                 receiptUrl,
               }),
             },
@@ -331,15 +348,16 @@ export default function DepositPage() {
       [
         amount,
         selectedMethod,
+        giftCardCode,
+        giftCardPin,
       ],
     );
 
   const summary =
     useMemo(
       () => ({
-        method:
-          selectedMethod?.name ?? "",
-
+        method: selectedMethod?.name ?? "",
+        amountLabel: selectedMethod?.type === "GIFT_CARD" ? "Gift Card Face Value" : "Deposit Amount",
         amount,
 
         gatewayFee,
@@ -347,9 +365,9 @@ export default function DepositPage() {
         bonus,
 
         totalCredit:
-          amount -
-          gatewayFee +
-          bonus,
+          selectedMethod?.type === "GIFT_CARD"
+            ? amount * (selectedMethod.rate ?? 0)
+            : amount - gatewayFee + bonus,
       }),
       [
         selectedMethod,
@@ -362,45 +380,36 @@ export default function DepositPage() {
   const handleDepositSubmit =
     useCallback(
       async () => {
-        if (
-          submitting ||
-          !receipt ||
-          !selectedMethod
-        ) {
+        if (submitting || !selectedMethod) return;
+        if (selectedMethod.type === "GIFT_CARD" && (!giftCardCode.trim() || amount <= 0)) {
+          toast.error("Enter the gift card face value and code.");
           return;
         }
+        if (selectedMethod.type === "CRYPTO" && !receipt) return;
 
         try {
           setSubmitting(true);
 
-          toast.loading(
-            "Uploading receipt...",
-            {
-              id: "deposit",
-            },
-          );
-
-          const receiptUrl =
-            await uploadReceipt(
-              receipt,
-            );
-
-          toast.loading(
-            "Submitting deposit...",
-            {
-              id: "deposit",
-            },
-          );
-
-          await createDeposit(
-            receiptUrl,
-          );
+          let receiptUrl: string | undefined;
+          if (selectedMethod.type === "CRYPTO") {
+            toast.loading("Uploading receipt...", { id: "deposit" });
+            receiptUrl = await uploadReceipt(receipt!);
+          } else if (receipt) {
+            toast.loading("Uploading gift card image...", { id: "deposit" });
+            receiptUrl = await uploadReceipt(receipt);
+          }
+          toast.loading("Submitting deposit...", { id: "deposit" });
+          await createDeposit(receiptUrl);
 
           await loadDeposits();
 
           setReceipt(null);
+          setGiftCardCode("");
+          setGiftCardPin("");
           setAmount(0);
           setSelectedMethod(null);
+          setSelectedType(null);
+          setPaymentTypeModalOpen(false);
           setReceiptModalOpen(false);
 
           toast.dismiss("deposit");
@@ -431,6 +440,8 @@ export default function DepositPage() {
         submitting,
         receipt,
         selectedMethod,
+        giftCardCode,
+        giftCardPin,
         uploadReceipt,
         createDeposit,
         loadDeposits,
@@ -461,17 +472,26 @@ export default function DepositPage() {
           loading={loadingMethods}
           value={selectedMethod}
           onChange={setSelectedMethod}
+          selectedType={selectedType}
+          onTypeChange={(type) => {
+            setSelectedType(type);
+            setAmount(0);
+            setReceipt(null);
+            setGiftCardCode("");
+            setGiftCardPin("");
+          }}
+          chooserOpen={paymentTypeModalOpen}
+          onChooserOpenChange={setPaymentTypeModalOpen}
         />
 
         {selectedMethod && (
           <>
-            <DepositMethodCard
-              method={selectedMethod}
-            />
+            <DepositMethodCard method={selectedMethod} />
 
             <DepositAmount
               value={amount}
               onChange={setAmount}
+              title={selectedMethod.type === "GIFT_CARD" ? "Gift Card Face Value" : "Deposit Amount"}
             />
           </>
         )}
@@ -505,6 +525,10 @@ export default function DepositPage() {
           amount={amount}
           file={receipt}
           onFileChange={setReceipt}
+          giftCardCode={giftCardCode}
+          giftCardPin={giftCardPin}
+          onGiftCardCodeChange={setGiftCardCode}
+          onGiftCardPinChange={setGiftCardPin}
           onClose={() =>
             setReceiptModalOpen(false)
           }

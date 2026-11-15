@@ -11,7 +11,7 @@ import {
 export const metadata: Metadata = {
   title: "Deposit",
   description:
-    "Deposit funds into your MarkEtra wallet using cryptocurrency.",
+    "Deposit funds into your MarkEtra wallet using cryptocurrency or supported gift cards.",
 };
 
 

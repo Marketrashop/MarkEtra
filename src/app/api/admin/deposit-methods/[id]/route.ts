@@ -133,14 +133,15 @@ if (!parsed.success) {
           id,
         },
 data: {
+  type: data.type,
+  rate: data.type === "GIFT_CARD" ? data.rate : 1,
   name: data.name,
   symbol: data.symbol,
   network: data.network,
   walletAddress: data.walletAddress,
-
-  instructions: `Send only ${data.symbol} to this address. Deposits sent on the wrong network are unrecoverable.`,
-  minimumAmount: 20,
-  maximumAmount: null,
+  instructions: data.type === "GIFT_CARD" ? `Submit a valid ${data.name} gift card. The conversion rate is ${data.rate * 100}%.` : `Send only ${data.symbol} to this address. Deposits sent on the wrong network are unrecoverable.`,
+  minimumAmount: data.minimumAmount,
+  maximumAmount: data.maximumAmount ?? null,
 
   displayOrder: data.displayOrder,
   isActive: data.isActive,

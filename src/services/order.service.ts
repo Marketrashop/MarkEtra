@@ -2,6 +2,8 @@ import {
   randomUUID,
 } from "crypto";
 
+import { encryptGiftCardSecret, hashGiftCardCode, normalizeGiftCardInput } from "@/lib/gift-card";
+
 import {
   Prisma,
 } from "../../generated/prisma/client";
@@ -880,8 +882,8 @@ const discount = promoCalculation.discount;
 const total = subtotal.minus(discount);
 
           if (
-            input.paymentMethod ===
-            "CRYPTO"
+            input.paymentMethod === "CRYPTO" ||
+            input.paymentMethod === "GIFT_CARD"
           ) {
             if (
               !input.depositMethodId
@@ -891,12 +893,8 @@ const total = subtotal.minus(discount);
               );
             }
 
-            if (
-              !input.receiptUrl
-            ) {
-              throw new Error(
-                "RECEIPT_REQUIRED",
-              );
+            if (input.paymentMethod === "CRYPTO" && !input.receiptUrl) {
+              throw new Error("RECEIPT_REQUIRED");
             }
 
             const depositMethod =
@@ -911,67 +909,71 @@ const total = subtotal.minus(discount);
                     id: true,
 
                     isActive: true,
-
-                    minimumAmount:
-                      true,
-
-                    maximumAmount:
-                      true,
+                    type: true,
+                    rate: true,
+                    minimumAmount: true,
+                    maximumAmount: true,
                   },
                 },
               );
 
             if (
               !depositMethod ||
-              !depositMethod.isActive
+              !depositMethod.isActive ||
+              String(depositMethod.type) !== String(input.paymentMethod)
             ) {
               throw new Error(
                 "DEPOSIT_METHOD_UNAVAILABLE",
               );
             }
 
-            if (
-              total.lessThan(
-                depositMethod.minimumAmount,
-              )
-            ) {
-              throw new Error(
-                "ORDER_TOTAL_BELOW_MINIMUM_DEPOSIT",
-              );
+            const giftCardInput = input.paymentMethod === "GIFT_CARD" ? input : null;
+            const isGiftCard = giftCardInput !== null;
+            const faceValue = giftCardInput ? new Prisma.Decimal(giftCardInput.faceValue) : null;
+            const creditedValue = isGiftCard
+              ? faceValue!.mul(depositMethod.rate).toDecimalPlaces(2)
+              : total;
+
+            if (isGiftCard && creditedValue.lessThan(total)) {
+              throw new Error("GIFT_CARD_VALUE_INSUFFICIENT");
             }
 
-            if (
-              depositMethod.maximumAmount !==
-                null &&
-              total.greaterThan(
-                depositMethod.maximumAmount,
-              )
-            ) {
-              throw new Error(
-                "ORDER_TOTAL_ABOVE_MAXIMUM_DEPOSIT",
-              );
+            const amountToValidate = isGiftCard ? faceValue! : total;
+            if (amountToValidate.lessThan(depositMethod.minimumAmount)) {
+              throw new Error("ORDER_TOTAL_BELOW_MINIMUM_DEPOSIT");
+            }
+            if (depositMethod.maximumAmount !== null && amountToValidate.greaterThan(depositMethod.maximumAmount)) {
+              throw new Error("ORDER_TOTAL_ABOVE_MAXIMUM_DEPOSIT");
             }
 
-            const deposit =
-              await tx.deposit.create({
-                data: {
-                  userId,
+            let giftCardCodeHash: string | null = null;
+            let giftCardCodeEnc: string | null = null;
+            let giftCardPinEnc: string | null = null;
+            if (isGiftCard) {
+              const rawCode = giftCardInput!.giftCardCode.trim();
+              const normalizedCode = normalizeGiftCardInput(rawCode);
+              if (normalizedCode.length < 4 || normalizedCode.length > 100) throw new Error("GIFT_CARD_CODE_INVALID");
+              giftCardCodeHash = hashGiftCardCode(rawCode);
+              const duplicate = await tx.deposit.findUnique({ where: { giftCardCodeHash }, select: { id: true } });
+              if (duplicate) throw new Error("GIFT_CARD_ALREADY_SUBMITTED");
+              giftCardCodeEnc = encryptGiftCardSecret(rawCode);
+              giftCardPinEnc = giftCardInput!.giftCardPin?.trim() ? encryptGiftCardSecret(giftCardInput!.giftCardPin!.trim()) : null;
+            }
 
-                  depositMethodId:
-                    depositMethod.id,
-
-                  amount: total,
-
-                  reference:
-                    generateDepositReference(),
-
-                  receiptUrl:
-                    input.receiptUrl,
-
-                  status:
-                    "PENDING",
-                },
-              });
+            const deposit = await tx.deposit.create({
+              data: {
+                userId,
+                depositMethodId: depositMethod.id,
+                amount: creditedValue,
+                faceValue,
+                giftCardCodeHash,
+                giftCardCodeEnc,
+                giftCardPinEnc,
+                reference: generateDepositReference(),
+                receiptUrl: "receiptUrl" in input ? input.receiptUrl : null,
+                status: "PENDING",
+              },
+            });
 
             const order =
               await tx.order.create({
@@ -992,8 +994,7 @@ promoCodeId:
 promoCodeLabel:
   promoCalculation.promoCode?.code ?? null,
 
-                  paymentMethod:
-                    "CRYPTO",
+                  paymentMethod: input.paymentMethod,
 
                   paymentStatus:
                     "PENDING",
@@ -1001,8 +1002,9 @@ promoCodeLabel:
                   status:
                     "PENDING",
 
-                  cryptoDepositId:
-                    deposit.id,
+                  ...(isGiftCard
+                    ? { giftCardDepositId: deposit.id }
+                    : { cryptoDepositId: deposit.id }),
 
                   deliveryFullName:
                     address.fullName,

@@ -92,6 +92,12 @@ user: {
     },
   },
 
+  giftCardDeposit: {
+    include: {
+      depositMethod: { select: { id: true, name: true, symbol: true, network: true } },
+    },
+  },
+
   items: {
     include: {
       product: {
@@ -267,6 +273,20 @@ user: {
             },
           }
         : null,
+
+    giftCardDeposit: order.giftCardDeposit ? {
+      id: order.giftCardDeposit.id,
+      reference: order.giftCardDeposit.reference,
+      amount: order.giftCardDeposit.amount.toString(),
+      faceValue: order.giftCardDeposit.faceValue?.toString() ?? null,
+      status: order.giftCardDeposit.status,
+      depositMethod: {
+        id: order.giftCardDeposit.depositMethod.id,
+        name: order.giftCardDeposit.depositMethod.name,
+        symbol: order.giftCardDeposit.depositMethod.symbol,
+        network: order.giftCardDeposit.depositMethod.network,
+      },
+    } : null,
 
     items:
       order.items.map(

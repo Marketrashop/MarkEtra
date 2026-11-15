@@ -154,12 +154,8 @@ export default function OrderFilters({
               label:
                 "Wallet",
             },
-            {
-              value:
-                "CRYPTO",
-              label:
-                "Crypto",
-            },
+            { value: "CRYPTO", label: "Crypto" },
+            { value: "GIFT_CARD", label: "Gift Card" },
           ]}
         />
 

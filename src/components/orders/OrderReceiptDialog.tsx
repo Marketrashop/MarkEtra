@@ -23,7 +23,7 @@ export type OrderReceiptData = {
   orderNumber: string;
   status: string;
   paymentStatus: string;
-  paymentMethod: "WALLET" | "CRYPTO";
+  paymentMethod: "WALLET" | "CRYPTO" | "GIFT_CARD";
   subtotal: string;
   discount: string;
   total: string;
@@ -128,10 +128,9 @@ export default function OrderReceiptDialog({
     .filter(Boolean)
     .join(", ");
 
-  const paymentLabel =
-    order.paymentMethod === "CRYPTO"
-      ? `Crypto${order.cryptoDeposit?.depositMethod.symbol ? ` · ${order.cryptoDeposit.depositMethod.symbol}` : ""}`
-      : "Wallet balance";
+  const paymentLabel = order.paymentMethod === "CRYPTO"
+    ? `Crypto${order.cryptoDeposit?.depositMethod.symbol ? ` · ${order.cryptoDeposit.depositMethod.symbol}` : ""}`
+    : order.paymentMethod === "GIFT_CARD" ? "Gift card" : "Wallet balance";
 
   const discount = Number(order.discount);
   const isRefunded = order.paymentStatus === "REFUNDED";

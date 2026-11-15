@@ -47,8 +47,17 @@ export async function GET() {
           userId: session.user.id,
         },
 
-        include: {
-          depositMethod: true,
+        select: {
+          id: true,
+          amount: true,
+          faceValue: true,
+          reference: true,
+          receiptUrl: true,
+          status: true,
+          reviewNote: true,
+          createdAt: true,
+          reviewedAt: true,
+          depositMethod: { select: { id: true, name: true, symbol: true, network: true, type: true, iconKey: true, qrCodeKey: true, walletAddress: true } },
         },
 
         orderBy: {

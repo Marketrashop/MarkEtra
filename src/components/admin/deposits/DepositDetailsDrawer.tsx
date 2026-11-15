@@ -1,7 +1,10 @@
+
 "use client";
 
 import Image from "next/image";
+import { useEffect, useState } from "react";
 import {
+  Check,
   Copy,
   Download,
   ExternalLink,
@@ -22,18 +25,10 @@ import type {
 
 type DepositDetailsDrawerProps = {
   open: boolean;
-
   deposit: Deposit | null;
-
   onClose: () => void;
-
-  onApprove: (
-    deposit: Deposit,
-  ) => void;
-
-  onReject: (
-    deposit: Deposit,
-  ) => void;
+  onApprove: (deposit: Deposit) => void;
+  onReject: (deposit: Deposit) => void;
 };
 
 export default function DepositDetailsDrawer({
@@ -43,18 +38,29 @@ export default function DepositDetailsDrawer({
   onApprove,
   onReject,
 }: DepositDetailsDrawerProps) {
+  const [giftCardDetails, setGiftCardDetails] = useState<{
+    code: string;
+    pin: string | null;
+  } | null>(null);
+
+  const [revealing, setRevealing] = useState(false);
+  const [copiedGiftCardCode, setCopiedGiftCardCode] = useState(false);
+
+  useEffect(() => {
+    setGiftCardDetails(null);
+    setRevealing(false);
+    setCopiedGiftCardCode(false);
+  }, [deposit?.id, open]);
+
   if (!open || !deposit) {
     return null;
   }
 
   const currentDeposit = deposit;
 
-  const receiptUrl =
-    currentDeposit.receiptUrl
-      ? getCloudinaryImageUrl(
-          currentDeposit.receiptUrl,
-        )
-      : null;
+  const receiptUrl = currentDeposit.receiptUrl
+    ? getCloudinaryImageUrl(currentDeposit.receiptUrl)
+    : null;
 
   const receiptExtension =
     currentDeposit.receiptUrl
@@ -62,21 +68,16 @@ export default function DepositDetailsDrawer({
       .pop()
       ?.toLowerCase() ?? "";
 
-  const isImage =
-    [
-      "jpg",
-      "jpeg",
-      "png",
-      "webp",
-      "gif",
-      "avif",
-    ].includes(
-      receiptExtension,
-    );
+  const isImage = [
+    "jpg",
+    "jpeg",
+    "png",
+    "webp",
+    "gif",
+    "avif",
+  ].includes(receiptExtension);
 
-  const isPdf =
-    receiptExtension ===
-    "pdf";
+  const isPdf = receiptExtension === "pdf";
 
   const fullName = [
     currentDeposit.user.firstName,
@@ -92,6 +93,25 @@ export default function DepositDetailsDrawer({
       );
     } catch (error) {
       console.error(error);
+    }
+  }
+
+  async function copyGiftCardCode() {
+    if (!giftCardDetails?.code) return;
+
+    try {
+      await navigator.clipboard.writeText(
+        giftCardDetails.code,
+      );
+
+      setCopiedGiftCardCode(true);
+
+      window.setTimeout(() => {
+        setCopiedGiftCardCode(false);
+      }, 2000);
+    } catch (error) {
+      console.error("Unable to copy gift card code:", error);
+      alert("Unable to copy gift card code. Please try again.");
     }
   }
 
@@ -212,25 +232,164 @@ export default function DepositDetailsDrawer({
             />
 
             <InfoRow
-              label="Coin"
+              label={
+                currentDeposit.depositMethod.type === "GIFT_CARD"
+                  ? "Gift card brand"
+                  : "Coin"
+              }
               value={`${currentDeposit.depositMethod.name} (${currentDeposit.depositMethod.symbol})`}
             />
 
-            <InfoRow
-              label="Network"
-              value={
-                currentDeposit.depositMethod.network
-              }
-            />
+            {currentDeposit.depositMethod.type === "GIFT_CARD" ? (
+              <>
+                <InfoRow
+                  label="Face value"
+                  value={`$${Number(
+                    currentDeposit.faceValue ?? 0,
+                  ).toFixed(2)}`}
+                />
+
+                <button
+                  type="button"
+                  disabled={revealing}
+                  onClick={async () => {
+                    try {
+                      setRevealing(true);
+
+                      const response = await fetch(
+                        `/api/admin/deposits/${currentDeposit.id}/gift-card`,
+                        { cache: "no-store" },
+                      );
+
+                      const result = await response.json();
+
+                      if (!response.ok || !result.success) {
+                        throw new Error(
+                          result.error ??
+                            "Unable to reveal gift card details.",
+                        );
+                      }
+
+                      setGiftCardDetails(result.data);
+                      setCopiedGiftCardCode(false);
+                    } catch (error) {
+                      alert(
+                        error instanceof Error
+                          ? error.message
+                          : "Unable to reveal gift card details.",
+                      );
+                    } finally {
+                      setRevealing(false);
+                    }
+                  }}
+                  className="
+                    mt-2
+                    rounded-lg
+                    border
+                    border-[var(--admin-card-border)]
+                    px-3
+                    py-2
+                    text-xs
+                    font-semibold
+                  "
+                >
+                  {revealing
+                    ? "Loading..."
+                    : giftCardDetails
+                      ? "Refresh gift card details"
+                      : "Reveal gift card code and PIN"}
+                </button>
+
+                {giftCardDetails && (
+                  <div
+                    className="
+                      mt-2
+                      rounded-lg
+                      bg-[var(--admin-background)]
+                      p-3
+                      text-xs
+                    "
+                  >
+                    <p className="text-[var(--admin-muted)]">
+                      Code
+                    </p>
+
+<div className="mt-1 flex flex-wrap items-center gap-2">
+  <p className="break-all font-mono select-all">
+    {giftCardDetails.code}
+  </p>
+
+  <button
+    type="button"
+    onClick={copyGiftCardCode}
+    aria-label={
+      copiedGiftCardCode
+        ? "Gift card code copied"
+        : "Copy gift card code"
+    }
+    title={copiedGiftCardCode ? "Copied" : "Copy code"}
+    className="
+      inline-flex
+      shrink-0
+      items-center
+      justify-center
+      rounded-md
+      border
+      border-[var(--admin-card-border)]
+      p-1.5
+      text-[var(--foreground-muted)]
+      transition-colors
+      hover:bg-[var(--surface)]
+      hover:text-[var(--primary)]
+      focus:outline-none
+      focus:ring-2
+      focus:ring-[var(--primary)]/30
+    "
+  >
+    {copiedGiftCardCode ? (
+      <Check size={14} className="text-emerald-500" />
+    ) : (
+      <Copy size={14} />
+    )}
+  </button>
+</div>
+
+                    {copiedGiftCardCode && (
+                      <p
+                        className="
+                          mt-1.5
+                          text-[10px]
+                          font-medium
+                          text-emerald-500
+                        "
+                      >
+                        Gift card code copied
+                      </p>
+                    )}
+
+                    <p className="mt-2 text-[var(--admin-muted)]">
+                      PIN
+                    </p>
+
+                    <p className="mt-1 font-mono select-all">
+                      {giftCardDetails.pin ?? "Not provided"}
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <InfoRow
+                label="Network"
+                value={currentDeposit.depositMethod.network}
+              />
+            )}
 
             <InfoRow
               label="Reference"
               value={
                 <button
                   type="button"
-                  onClick={
-                    copyReference
-                  }
+                  onClick={copyReference}
                   className="
                     inline-flex
                     max-w-full
@@ -260,7 +419,29 @@ export default function DepositDetailsDrawer({
             />
           </Section>
 
-          <Section title="Receipt">
+          {currentDeposit.giftCardOrder && (
+            <Section title="Linked order">
+              <InfoRow
+                label="Order number"
+                value={currentDeposit.giftCardOrder.orderNumber}
+              />
+
+              <InfoRow
+                label="Order total"
+                value={`$${Number(
+                  currentDeposit.giftCardOrder.total,
+                ).toFixed(2)}`}
+              />
+            </Section>
+          )}
+
+          <Section
+            title={
+              currentDeposit.depositMethod.type === "GIFT_CARD"
+                ? "Gift Card Image"
+                : "Receipt"
+            }
+          >
             {!receiptUrl ? (
               <div
                 className="
@@ -277,7 +458,9 @@ export default function DepositDetailsDrawer({
                   sm:text-sm
                 "
               >
-                No receipt uploaded.
+                {currentDeposit.depositMethod.type === "GIFT_CARD"
+                  ? "No gift card image uploaded. The card code and PIN are stored securely. Use the reveal control above to review them."
+                  : "No receipt uploaded."}
               </div>
             ) : isImage ? (
               <>
@@ -315,10 +498,7 @@ export default function DepositDetailsDrawer({
                       variant="secondary"
                       className="w-full"
                     >
-                      <ExternalLink
-                        size={15}
-                      />
-
+                      <ExternalLink size={15} />
                       Open
                     </Button>
                   </a>
@@ -332,10 +512,7 @@ export default function DepositDetailsDrawer({
                       type="button"
                       className="w-full"
                     >
-                      <Download
-                        size={15}
-                      />
-
+                      <Download size={15} />
                       Download
                     </Button>
                   </a>
@@ -378,9 +555,7 @@ export default function DepositDetailsDrawer({
                         font-medium
                       "
                     >
-                      {isPdf
-                        ? "PDF Receipt"
-                        : "Receipt File"}
+                      {isPdf ? "PDF Receipt" : "Receipt File"}
                     </p>
 
                     <p
@@ -417,10 +592,7 @@ export default function DepositDetailsDrawer({
                       variant="secondary"
                       className="w-full"
                     >
-                      <ExternalLink
-                        size={15}
-                      />
-
+                      <ExternalLink size={15} />
                       Open
                     </Button>
                   </a>
@@ -434,10 +606,7 @@ export default function DepositDetailsDrawer({
                       type="button"
                       className="w-full"
                     >
-                      <Download
-                        size={15}
-                      />
-
+                      <Download size={15} />
                       Download
                     </Button>
                   </a>
@@ -477,49 +646,44 @@ export default function DepositDetailsDrawer({
             sm:pb-[max(1rem,env(safe-area-inset-bottom))]
           "
         >
-          <div
-            className="
-              flex
-              flex-col
-              gap-2
-              sm:flex-row
-              sm:gap-3
-            "
-          >
-            <Button
-              type="button"
-              variant="primary"
-              className="w-full sm:flex-1"
-              disabled={
-                currentDeposit.status !==
-                "PENDING"
-              }
-              onClick={() =>
-                onApprove(
-                  currentDeposit,
-                )
-              }
+          {!currentDeposit.giftCardOrder && (
+            <div
+              className="
+                flex
+                flex-col
+                gap-2
+                sm:flex-row
+                sm:gap-3
+              "
             >
-              Approve
-            </Button>
+              <Button
+                type="button"
+                variant="primary"
+                className="w-full sm:flex-1"
+                disabled={currentDeposit.status !== "PENDING"}
+                onClick={() => onApprove(currentDeposit)}
+              >
+                Approve
+              </Button>
 
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full sm:flex-1"
-              disabled={
-                currentDeposit.status !==
-                "PENDING"
-              }
-              onClick={() =>
-                onReject(
-                  currentDeposit,
-                )
-              }
-            >
-              Reject
-            </Button>
-          </div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full sm:flex-1"
+                disabled={currentDeposit.status !== "PENDING"}
+                onClick={() => onReject(currentDeposit)}
+              >
+                Reject
+              </Button>
+            </div>
+          )}
+
+          {currentDeposit.giftCardOrder && (
+            <p className="text-center text-xs text-[var(--foreground-muted)]">
+              This gift card is linked to order{" "}
+              {currentDeposit.giftCardOrder.orderNumber}. Review it from the Orders page.
+            </p>
+          )}
         </div>
       </aside>
     </>
@@ -528,7 +692,6 @@ export default function DepositDetailsDrawer({
 
 type SectionProps = {
   title: string;
-
   children: React.ReactNode;
 };
 
@@ -567,7 +730,6 @@ function Section({
 
 type InfoRowProps = {
   label: string;
-
   value: React.ReactNode;
 };
 

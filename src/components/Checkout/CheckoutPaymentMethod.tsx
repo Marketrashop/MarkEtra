@@ -31,8 +31,12 @@ const METHODS: {
   {
     value: "CRYPTO",
     label: "Crypto",
-    description:
-      "Pay using one of the available cryptocurrencies.",
+    description: "Pay using one of the available cryptocurrencies.",
+  },
+  {
+    value: "GIFT_CARD",
+    label: "Gift Card",
+    description: "Pay with a supported gift card, subject to verification.",
   },
 ];
 
@@ -92,7 +96,7 @@ export default function CheckoutPaymentMethod({
           mt-4
           grid
           gap-2
-          sm:grid-cols-2
+          sm:grid-cols-3
         "
       >
         {METHODS.map(
@@ -159,15 +163,10 @@ export default function CheckoutPaymentMethod({
                         2.1
                       }
                     />
+                  ) : method.value === "CRYPTO" ? (
+                    <span className="text-[11px] font-bold">₿</span>
                   ) : (
-                    <span
-                      className="
-                        text-[11px]
-                        font-bold
-                      "
-                    >
-                      ₿
-                    </span>
+                    <span className="text-[11px] font-bold">GC</span>
                   )}
                 </span>
 

@@ -15,6 +15,7 @@ import CheckoutDeliveryForm from "./CheckoutDeliveryForm";
 import CheckoutPaymentMethod from "./CheckoutPaymentMethod";
 import CheckoutWalletPayment from "./CheckoutWalletPayment";
 import CheckoutCryptoPayment from "./CheckoutCryptoPayment";
+import CheckoutGiftCardPayment from "./CheckoutGiftCardPayment";
 import CheckoutOrderSummary from "./CheckoutOrderSummary";
 import CheckoutSubmitButton from "./CheckoutSubmitButton";
 
@@ -145,6 +146,10 @@ const {
     uploadingReceipt,
     setUploadingReceipt,
   ] = useState(false);
+
+  const [giftCardFaceValue, setGiftCardFaceValue] = useState("");
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [giftCardPin, setGiftCardPin] = useState("");
 
   const [
     submitting,
@@ -460,14 +465,13 @@ const hasDeliveryDetails =
           selectedAddress,
       );
 
-  const canSubmit =
-    hasDeliveryDetails &&
-    (paymentMethod === "WALLET"
+  const canSubmit = hasDeliveryDetails && (
+    paymentMethod === "WALLET"
       ? walletCanPay
-      : Boolean(
-          selectedDepositMethod &&
-            receiptUrl,
-        ));
+      : paymentMethod === "CRYPTO"
+        ? Boolean(selectedDepositMethod?.type === "CRYPTO" && receiptUrl)
+        : Boolean(selectedDepositMethod?.type === "GIFT_CARD" && Number(giftCardFaceValue) > 0 && giftCardCode.trim())
+  );
 
 
 async function handleApplyPromo() {
@@ -651,13 +655,18 @@ function handleRemovePromo() {
 function handlePaymentMethodChange(
   method: CheckoutPaymentMethodType,
 ) {
-    setPaymentMethod(
-      method,
-    );
+    setPaymentMethod(method);
+    const preferredMethod = depositMethods.find((item) => item.type === method);
+    if (preferredMethod) setSelectedDepositMethodId(preferredMethod.id);
 
-    if (method === "WALLET") {
+    if (method !== "CRYPTO") {
       setReceiptFile(null);
       setReceiptUrl(null);
+    }
+    if (method !== "GIFT_CARD") {
+      setGiftCardFaceValue("");
+      setGiftCardCode("");
+      setGiftCardPin("");
     }
   }
 
@@ -692,18 +701,17 @@ function handlePaymentMethodChange(
       return;
     }
 
-    if (!selectedDepositMethod) {
-      toast.error(
-        "Select a cryptocurrency payment method.",
-      );
-
+    if (!selectedDepositMethod || selectedDepositMethod.type !== paymentMethod) {
+      toast.error(paymentMethod === "GIFT_CARD" ? "Select a gift card brand." : "Select a cryptocurrency payment method.");
       return;
     }
 
-    if (!receiptUrl) {
-      toast.error(
-        "Upload your payment receipt before confirming payment.",
-      );
+    if (paymentMethod === "CRYPTO" && !receiptUrl) {
+      toast.error("Upload your payment receipt before confirming payment.");
+      return;
+    }
+    if (paymentMethod === "GIFT_CARD" && (!giftCardCode.trim() || Number(giftCardFaceValue) <= 0)) {
+      toast.error("Enter your gift card face value and code.");
     }
   }
 
@@ -747,14 +755,10 @@ if (
     }
 
     if (
-      paymentMethod ===
-        "CRYPTO" &&
-      !selectedDepositMethod
+      (paymentMethod === "CRYPTO" || paymentMethod === "GIFT_CARD") &&
+      (!selectedDepositMethod || selectedDepositMethod.type !== paymentMethod)
     ) {
-      toast.error(
-        "Select a cryptocurrency payment method.",
-      );
-
+      toast.error(paymentMethod === "GIFT_CARD" ? "Select a gift card brand." : "Select a cryptocurrency payment method.");
       return;
     }
 
@@ -768,6 +772,22 @@ if (
       );
 
       return;
+    }
+
+    if (paymentMethod === "GIFT_CARD") {
+      if (!selectedDepositMethod) {
+        toast.error("Select a gift card brand.");
+        return;
+      }
+      if (!Number.isFinite(Number(giftCardFaceValue)) || Number(giftCardFaceValue) <= 0 || !giftCardCode.trim()) {
+        toast.error("Enter the gift card face value and code.");
+        return;
+      }
+      const converted = Number(giftCardFaceValue) * (selectedDepositMethod.rate ?? 0);
+      if (converted < checkoutTotal) {
+        toast.error("The gift card value is not enough to cover this order at the current rate.");
+        return;
+      }
     }
 
 try {
@@ -823,15 +843,11 @@ discountCode: appliedPromoCode ?? "",
             selectedAddressId!,
         },
 
-  ...(paymentMethod ===
-  "CRYPTO"
-    ? {
-        depositMethodId:
-          selectedDepositMethodId,
-
-        receiptUrl,
-      }
-    : {}),
+  ...(paymentMethod === "CRYPTO"
+    ? { depositMethodId: selectedDepositMethodId, receiptUrl }
+    : paymentMethod === "GIFT_CARD"
+      ? { depositMethodId: selectedDepositMethodId, faceValue: Number(giftCardFaceValue), giftCardCode, giftCardPin: giftCardPin || undefined }
+      : {}),
 
   notes:
     notes.trim() ||
@@ -1074,9 +1090,7 @@ if (
             {paymentMethod ===
               "CRYPTO" && (
               <CheckoutCryptoPayment
-                methods={
-                  depositMethods
-                }
+                methods={depositMethods.filter((method) => method.type === "CRYPTO")}
                 selectedMethodId={
                   selectedDepositMethodId
                 }
@@ -1095,9 +1109,22 @@ if (
                 onReceiptUpload={
                   handleReceiptUpload
                 }
-                total={
-                  checkoutTotal
-                }
+                total={checkoutTotal}
+              />
+            )}
+
+            {paymentMethod === "GIFT_CARD" && (
+              <CheckoutGiftCardPayment
+                methods={depositMethods}
+                selectedMethodId={selectedDepositMethodId}
+                onMethodChange={handleCryptoMethodChange}
+                faceValue={giftCardFaceValue}
+                onFaceValueChange={setGiftCardFaceValue}
+                code={giftCardCode}
+                onCodeChange={setGiftCardCode}
+                pin={giftCardPin}
+                onPinChange={setGiftCardPin}
+                orderTotal={checkoutTotal}
               />
             )}
 

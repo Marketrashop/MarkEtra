@@ -133,8 +133,8 @@ select: {
   userId: true,
   paymentMethod: true,
   paymentStatus: true,
-  cryptoDepositId:
-    true,
+  cryptoDepositId: true,
+  giftCardDepositId: true,
   user: {
     select: {
       firstName: true,
@@ -157,15 +157,11 @@ select: {
       );
     }
 
-    if (
-      order.paymentMethod !==
-      "CRYPTO"
-    ) {
+    if (order.paymentMethod !== "CRYPTO" && order.paymentMethod !== "GIFT_CARD") {
       return NextResponse.json(
         {
           success: false,
-          error:
-            "Only crypto orders require payment rejection.",
+          error: "Only manual payment orders require payment rejection.",
         },
         {
           status: 400,
@@ -205,8 +201,8 @@ select: {
                 paymentStatus:
                   true,
 
-                cryptoDepositId:
-                  true,
+                cryptoDepositId: true,
+                giftCardDepositId: true,
               },
             });
 
@@ -218,13 +214,8 @@ select: {
             );
           }
 
-          if (
-            currentOrder.paymentMethod !==
-            "CRYPTO"
-          ) {
-            throw new Error(
-              "NOT_CRYPTO_ORDER",
-            );
+          if (currentOrder.paymentMethod !== "CRYPTO" && currentOrder.paymentMethod !== "GIFT_CARD") {
+            throw new Error("NOT_MANUAL_PAYMENT_ORDER");
           }
 
           if (
@@ -236,20 +227,14 @@ select: {
             );
           }
 
-          if (
-            currentOrder.cryptoDepositId
-          ) {
-            const deposit =
-              await tx.deposit.findUnique({
-                where: {
-                  id:
-                    currentOrder.cryptoDepositId,
-                },
-
-                select: {
-                  status: true,
-                },
-              });
+          const depositId = currentOrder.paymentMethod === "GIFT_CARD"
+            ? currentOrder.giftCardDepositId
+            : currentOrder.cryptoDepositId;
+          if (depositId) {
+            const deposit = await tx.deposit.findUnique({
+              where: { id: depositId },
+              select: { status: true },
+            });
 
             if (!deposit) {
               throw new Error(
@@ -266,16 +251,11 @@ select: {
               );
             }
 
-            await tx.deposit.update({
-              where: {
-                id:
-                  currentOrder.cryptoDepositId,
-              },
+            await tx.deposit.update({ where: { id: depositId },
 
               data: {
-                status:
-                  "REJECTED",
-
+                status: "REJECTED",
+                giftCardCodeHash: currentOrder.paymentMethod === "GIFT_CARD" ? null : undefined,
                 reviewNote:
                   parsed.data
                     .adminNote,
@@ -288,9 +268,7 @@ select: {
               },
             });
           } else {
-            throw new Error(
-              "CRYPTO_DEPOSIT_NOT_FOUND",
-            );
+            throw new Error("PAYMENT_DEPOSIT_NOT_FOUND");
           }
 
           return tx.order.update({
@@ -330,7 +308,7 @@ select: {
             "Order Payment Rejected",
 
           message:
-            `Your crypto payment for order ${order.orderNumber} was rejected. Reason: ${parsed.data.adminNote}`,
+            `Your ${order.paymentMethod === "GIFT_CARD" ? "gift card" : "crypto"} payment for order ${order.orderNumber} was rejected. Reason: ${parsed.data.adminNote}`,
         },
       });
     } catch (notificationError) {
@@ -356,7 +334,7 @@ select: {
             order.id,
 
           description:
-            `Rejected crypto payment for order ${order.orderNumber}. Reason: ${parsed.data.adminNote}`,
+            `Rejected ${order.paymentMethod === "GIFT_CARD" ? "gift card" : "crypto"} payment for order ${order.orderNumber}. Reason: ${parsed.data.adminNote}`,
         },
       });
     } catch (activityError) {
@@ -463,6 +441,7 @@ try {
             },
           );
 
+        case "NOT_MANUAL_PAYMENT_ORDER":
         case "NOT_CRYPTO_ORDER":
           return NextResponse.json(
             {

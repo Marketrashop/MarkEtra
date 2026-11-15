@@ -17,11 +17,20 @@ type DepositReceiptUploaderProps = {
   onChange: (
     file: File
   ) => void;
+
+  title?: string;
+  description?: string;
+  formats?: string;
+  accept?: string;
 };
 
 export default function DepositReceiptUploader({
   file,
   onChange,
+  title = "Drag & Drop Receipt",
+  description = "or click anywhere to browse",
+  formats = "PNG • JPG • JPEG • PDF",
+  accept = "image/png,image/jpeg,application/pdf",
 }: DepositReceiptUploaderProps) {
   const inputRef =
     useRef<HTMLInputElement>(null);
@@ -84,11 +93,7 @@ export default function DepositReceiptUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="
-          image/png,
-          image/jpeg,
-          application/pdf
-        "
+        accept={accept}
         hidden
         onChange={(event) => {
           handleFile(
@@ -225,7 +230,7 @@ export default function DepositReceiptUploader({
                 sm:text-lg
               "
             >
-              Drag &amp; Drop Receipt
+              {title}
             </h3>
 
             <p
@@ -237,7 +242,7 @@ export default function DepositReceiptUploader({
                 sm:text-sm
               "
             >
-              or click anywhere to browse
+              {description}
             </p>
 
             <p
@@ -251,7 +256,7 @@ export default function DepositReceiptUploader({
                 sm:text-xs
               "
             >
-              PNG • JPG • JPEG • PDF
+              {formats}
             </p>
           </>
         )}

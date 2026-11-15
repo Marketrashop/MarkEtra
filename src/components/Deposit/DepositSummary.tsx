@@ -65,7 +65,7 @@ export default function DepositSummary({
         />
 
         <SummaryRow
-          label="Deposit Amount"
+          label={summary.amountLabel ?? "Deposit Amount"}
           value={formatDepositMoney(
             summary.amount
           )}

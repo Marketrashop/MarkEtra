@@ -82,6 +82,7 @@ export async function POST(
         },
 
         include: {
+          giftCardOrder: { select: { id: true } },
           user: {
             select: {
               firstName: true,
@@ -104,6 +105,10 @@ export async function POST(
       );
     }
 
+    if (deposit.giftCardOrder) {
+      return NextResponse.json({ success: false, error: "This gift card is attached to an order. Review it from the order payment queue." }, { status: 409 });
+    }
+
     if (
       deposit.status !==
       "PENDING"
@@ -123,6 +128,12 @@ export async function POST(
     const updatedDeposit =
       await prisma.$transaction(
         async (tx) => {
+          const claimed = await tx.deposit.updateMany({
+            where: { id, status: "PENDING" },
+            data: { status: "APPROVED", reviewNote: body.adminNote ?? null, reviewedAt: new Date(), reviewedById: session.user.id },
+          });
+          if (claimed.count !== 1) throw new Error("DEPOSIT_ALREADY_REVIEWED");
+
           const wallet =
             await tx.wallet.findUnique({
               where: {
@@ -217,16 +228,9 @@ await tx.notification.create({
             },
           });
 
-return tx.deposit.update({
-  where: {
-    id,
-  },
-  data: {
-    status: "APPROVED",
-    reviewNote: body.adminNote ?? null,
-    reviewedAt: new Date(),
-    reviewedById: session.user.id,
-  },
+return tx.deposit.findUniqueOrThrow({
+  where: { id },
+  select: { id: true, amount: true, faceValue: true, reference: true, status: true, reviewNote: true, reviewedAt: true, updatedAt: true },
 });
         },
       );
@@ -269,6 +273,10 @@ return tx.deposit.update({
 
     if (authError) {
       return authError;
+    }
+
+    if (error instanceof Error && error.message === "DEPOSIT_ALREADY_REVIEWED") {
+      return NextResponse.json({ success: false, error: "Deposit has already been reviewed." }, { status: 409 });
     }
 
     console.error(error);

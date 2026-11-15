@@ -5,6 +5,7 @@ import {
 import {
   requireUser,
 } from "@/lib/auth/user";
+import { consumeAuthRateLimit } from "@/lib/auth/rate-limit";
 
 import {
   prisma,
@@ -120,7 +121,8 @@ export async function GET() {
 
         select: {
           id: true,
-
+          type: true,
+          rate: true,
           name: true,
 
           symbol: true,
@@ -148,7 +150,8 @@ export async function GET() {
       depositMethods.map(
         (method) => ({
           id: method.id,
-
+          type: method.type,
+          rate: Number(method.rate),
           name: method.name,
 
           symbol:
@@ -252,6 +255,13 @@ export async function POST(
       );
     }
 
+    if (parsed.data.paymentMethod === "GIFT_CARD") {
+      const limit = await consumeAuthRateLimit({ type: "GIFT_CARD_SUBMISSION", identifier: session.user.id, userId: session.user.id });
+      if (!limit.allowed) {
+        return NextResponse.json({ success: false, error: "You have reached the gift card submission limit. Please try again later.", retryAt: limit.retryAt?.toISOString() ?? null }, { status: 429 });
+      }
+    }
+
     const checkoutResult =
       await createCheckoutOrderService(
         session.user.id,
@@ -322,7 +332,9 @@ export async function POST(
           paymentMethod:
             createdOrder.paymentMethod === "CRYPTO"
               ? "Crypto"
-              : "Wallet",
+              : createdOrder.paymentMethod === "GIFT_CARD"
+                ? "Gift Card"
+                : "Wallet",
           deliveryAddress,
 
           items: createdOrder.items.map((item) => ({
@@ -362,8 +374,7 @@ export async function POST(
         success: true,
 
         message:
-          parsed.data.paymentMethod ===
-          "WALLET"
+          parsed.data.paymentMethod === "WALLET"
             ? "Order placed successfully."
             : "Payment submitted for review.",
 
@@ -487,6 +498,14 @@ export async function POST(
               status: 400,
             },
           );
+
+        case "GIFT_CARD_CODE_INVALID":
+          return NextResponse.json({ success: false, error: "The gift card code is invalid." }, { status: 400 });
+
+        case "GIFT_CARD_VALUE_INSUFFICIENT":
+          return NextResponse.json({ success: false, error: "The gift card value is not enough to cover this order at the current rate." }, { status: 400 });
+        case "GIFT_CARD_ALREADY_SUBMITTED":
+          return NextResponse.json({ success: false, error: "This gift card has already been submitted." }, { status: 409 });
 
         case "RECEIPT_REQUIRED":
           return NextResponse.json(
@@ -629,6 +648,10 @@ export async function POST(
         default:
           break;
       }
+    }
+
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      return NextResponse.json({ success: false, error: "This gift card has already been submitted." }, { status: 409 });
     }
 
     console.error(

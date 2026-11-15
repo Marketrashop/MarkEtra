@@ -101,12 +101,8 @@ const order =
         },
       },
 
-      cryptoDeposit: {
-        select: {
-          id: true,
-          status: true,
-        },
-      },
+      cryptoDeposit: { select: { id: true, status: true } },
+      giftCardDeposit: { select: { id: true, status: true, amount: true } },
     },
   });
 
@@ -123,15 +119,11 @@ const order =
       );
     }
 
-    if (
-      order.paymentMethod !==
-      "CRYPTO"
-    ) {
+    if (order.paymentMethod !== "CRYPTO" && order.paymentMethod !== "GIFT_CARD") {
       return NextResponse.json(
         {
           success: false,
-          error:
-            "Only crypto orders require payment approval.",
+          error: "Only manual payment orders require payment approval.",
         },
         {
           status: 400,
@@ -171,9 +163,8 @@ if (
       );
     }
 
-    if (
-      !order.cryptoDeposit
-    ) {
+    const linkedDeposit = order.paymentMethod === "GIFT_CARD" ? order.giftCardDeposit : order.cryptoDeposit;
+    if (!linkedDeposit) {
       return NextResponse.json(
         {
           success: false,
@@ -186,10 +177,7 @@ if (
       );
     }
 
-    if (
-      order.cryptoDeposit.status !==
-      "PENDING"
-    ) {
+    if (linkedDeposit.status !== "PENDING") {
       return NextResponse.json(
         {
           success: false,
@@ -202,7 +190,7 @@ if (
       );
     }
 
-const approveCryptoOrder = async () =>
+const approveManualPaymentOrder = async () =>
   prisma.$transaction(
     async (tx) => {
       const currentOrder =
@@ -217,6 +205,8 @@ const approveCryptoOrder = async () =>
             paymentStatus: true,
             status: true,
             cryptoDepositId: true,
+            giftCardDepositId: true,
+            total: true,
 
             items: {
               select: {
@@ -236,13 +226,8 @@ const approveCryptoOrder = async () =>
         );
       }
 
-      if (
-        currentOrder.paymentMethod !==
-        "CRYPTO"
-      ) {
-        throw new Error(
-          "NOT_CRYPTO_ORDER",
-        );
+      if (currentOrder.paymentMethod !== "CRYPTO" && currentOrder.paymentMethod !== "GIFT_CARD") {
+        throw new Error("NOT_MANUAL_PAYMENT_ORDER");
       }
 
       if (
@@ -272,13 +257,10 @@ const approveCryptoOrder = async () =>
         );
       }
 
-      if (
-        !currentOrder.cryptoDepositId
-      ) {
-        throw new Error(
-          "CRYPTO_DEPOSIT_NOT_FOUND",
-        );
-      }
+      const depositId = currentOrder.paymentMethod === "GIFT_CARD"
+        ? currentOrder.giftCardDepositId
+        : currentOrder.cryptoDepositId;
+      if (!depositId) throw new Error("PAYMENT_DEPOSIT_NOT_FOUND");
 
       /*
        * Crypto orders do not reserve/decrement
@@ -403,22 +385,14 @@ const approveCryptoOrder = async () =>
         });
       }
 
-      const deposit =
-        await tx.deposit.findUnique({
-          where: {
-            id:
-              currentOrder.cryptoDepositId,
-          },
+      const deposit = await tx.deposit.findUnique({
+        where: { id: depositId },
+        select: { status: true, amount: true },
+      });
 
-          select: {
-            status: true,
-          },
-        });
-
-      if (!deposit) {
-        throw new Error(
-          "CRYPTO_DEPOSIT_NOT_FOUND",
-        );
+      if (!deposit) throw new Error("PAYMENT_DEPOSIT_NOT_FOUND");
+      if (currentOrder.paymentMethod === "GIFT_CARD" && deposit.amount.lessThan(currentOrder.total)) {
+        throw new Error("GIFT_CARD_VALUE_INSUFFICIENT");
       }
 
       if (
@@ -430,11 +404,7 @@ const approveCryptoOrder = async () =>
         );
       }
 
-      await tx.deposit.update({
-        where: {
-          id:
-            currentOrder.cryptoDepositId,
-        },
+      await tx.deposit.update({ where: { id: depositId },
 
         data: {
           status:
@@ -447,6 +417,39 @@ const approveCryptoOrder = async () =>
             session.user.id,
         },
       });
+
+      if (currentOrder.paymentMethod === "GIFT_CARD") {
+        const excess = deposit.amount.minus(currentOrder.total);
+        if (excess.greaterThan(0)) {
+          const wallet = await tx.wallet.findUnique({ where: { userId: order.user.id } });
+          if (!wallet) throw new Error("WALLET_NOT_FOUND");
+          const balanceBefore = wallet.availableBalance;
+          const balanceAfter = balanceBefore.plus(excess);
+          await tx.walletTransaction.create({
+            data: {
+              walletId: wallet.id,
+              userId: order.user.id,
+              adminId: session.user.id,
+              depositId,
+              type: "DEPOSIT",
+              amount: excess,
+              balanceBefore,
+              balanceAfter,
+              description: `Gift card balance remaining after order ${order.orderNumber}`,
+            },
+          });
+          await tx.wallet.update({ where: { id: wallet.id }, data: { availableBalance: balanceAfter } });
+          await tx.user.update({ where: { id: order.user.id }, data: { totalDeposit: { increment: excess } } });
+          await tx.notification.create({
+            data: {
+              userId: order.user.id,
+              type: "DEPOSIT_APPROVED",
+              title: "Gift Card Balance Credited",
+              message: `$${excess.toFixed(2)} remaining from your gift card has been credited to your MarkEtra wallet.`,
+            },
+          });
+        }
+      }
 
       return tx.order.update({
         where: {
@@ -481,16 +484,14 @@ const approveCryptoOrder = async () =>
 let updatedOrder;
 
 try {
-  updatedOrder =
-    await approveCryptoOrder();
+  updatedOrder = await approveManualPaymentOrder();
 } catch (error) {
   if (
     error instanceof Error &&
     "code" in error &&
     error.code === "P2034"
   ) {
-    updatedOrder =
-      await approveCryptoOrder();
+    updatedOrder = await approveManualPaymentOrder();
   } else {
     throw error;
   }
@@ -509,7 +510,7 @@ try {
             "Order Payment Approved",
 
           message:
-            `Your crypto payment for order ${order.orderNumber} has been approved. Your order is now being processed.`,
+            `Your ${order.paymentMethod === "GIFT_CARD" ? "gift card" : "crypto"} payment for order ${order.orderNumber} has been approved. Your order is now being processed.`,
         },
       });
     } catch (notificationError) {
@@ -535,7 +536,7 @@ try {
             order.id,
 
           description:
-            `Approved crypto payment for order ${order.orderNumber}.`,
+            `Approved ${order.paymentMethod === "GIFT_CARD" ? "gift card" : "crypto"} payment for order ${order.orderNumber}.`,
         },
       });
     } catch (activityError) {
@@ -592,8 +593,7 @@ try {
       {
         success: true,
 
-        message:
-          "Crypto order payment approved.",
+        message: `${order.paymentMethod === "GIFT_CARD" ? "Gift card" : "Crypto"} order payment approved.`,
 
         data: {
           id:
@@ -714,6 +714,7 @@ case "INVENTORY_ALLOCATION_ALREADY_EXISTS":
             },
           );
 
+        case "NOT_MANUAL_PAYMENT_ORDER":
         case "NOT_CRYPTO_ORDER":
           return NextResponse.json(
             {
@@ -738,6 +739,7 @@ case "INVENTORY_ALLOCATION_ALREADY_EXISTS":
             },
           );
 
+        case "PAYMENT_DEPOSIT_NOT_FOUND":
         case "CRYPTO_DEPOSIT_NOT_FOUND":
           return NextResponse.json(
             {
@@ -749,6 +751,9 @@ case "INVENTORY_ALLOCATION_ALREADY_EXISTS":
               status: 409,
             },
           );
+
+        case "GIFT_CARD_VALUE_INSUFFICIENT":
+          return NextResponse.json({ success: false, error: "Gift card value is below the order total." }, { status: 409 });
 
         case "CRYPTO_DEPOSIT_ALREADY_REVIEWED":
           return NextResponse.json(

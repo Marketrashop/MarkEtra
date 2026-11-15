@@ -304,12 +304,9 @@ const avatarUrl =
   );
 
   const canReview =
-    order.paymentMethod ===
-      "CRYPTO" &&
-    order.paymentStatus ===
-      "PENDING" &&
-    order.cryptoDeposit !==
-      null;
+    (order.paymentMethod === "CRYPTO" || order.paymentMethod === "GIFT_CARD") &&
+    order.paymentStatus === "PENDING" &&
+    (order.cryptoDeposit !== null || order.giftCardDeposit !== null);
 
   return (
 <tr
@@ -423,7 +420,7 @@ const avatarUrl =
       {order.orderNumber}
     </div>
 
-    {order.cryptoDeposit && (
+    {(order.cryptoDeposit || order.giftCardDeposit) && (
       <div
         className="
           mt-0.5
@@ -432,7 +429,7 @@ const avatarUrl =
           sm:text-[10px]
         "
       >
-        {order.cryptoDeposit.reference}
+        {order.cryptoDeposit?.reference ?? order.giftCardDeposit?.reference}
       </div>
     )}
   </td>
@@ -475,16 +472,10 @@ const avatarUrl =
       >
         <StatusPill
           value={
-            order.paymentMethod ===
-            "CRYPTO"
-              ? "Crypto"
-              : "Wallet"
+            order.paymentMethod === "CRYPTO" ? "Crypto" : order.paymentMethod === "GIFT_CARD" ? "Gift Card" : "Wallet"
           }
           tone={
-            order.paymentMethod ===
-            "CRYPTO"
-              ? "info"
-              : "neutral"
+            order.paymentMethod === "CRYPTO" || order.paymentMethod === "GIFT_CARD" ? "info" : "neutral"
           }
         />
       </td>

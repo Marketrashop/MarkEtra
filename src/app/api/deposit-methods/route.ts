@@ -21,6 +21,10 @@ export async function GET() {
 
         select: {
           id: true,
+          type: true,
+          rate: true,
+          minimumAmount: true,
+          maximumAmount: true,
           name: true,
           symbol: true,
           walletAddress: true,

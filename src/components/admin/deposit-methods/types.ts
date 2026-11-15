@@ -1,6 +1,10 @@
 export type DepositMethod = {
   id: string;
 
+  type: "CRYPTO" | "GIFT_CARD";
+
+  rate: string;
+
   name: string;
 
   symbol: string;

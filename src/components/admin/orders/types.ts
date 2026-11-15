@@ -65,6 +65,15 @@ export type AdminOrderCryptoPayment = {
   };
 };
 
+export type AdminOrderGiftCardPayment = {
+  id: string;
+  reference: string;
+  amount: string;
+  faceValue: string | null;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  depositMethod: { id: string; name: string; symbol: string; network: string };
+};
+
 export type AdminOrder = {
   id: string;
 
@@ -115,6 +124,8 @@ export type AdminOrder = {
   cryptoDeposit:
     | AdminOrderCryptoPayment
     | null;
+
+  giftCardDeposit: AdminOrderGiftCardPayment | null;
 
   items: AdminOrderItem[];
 };

@@ -110,7 +110,7 @@ export default function DepositAction({
           sm:leading-6
         "
       >
-        You will review your deposit details and upload your payment receipt before submitting your request.
+        Review your deposit details before submitting your request for verification.
       </p>
     </section>
   );

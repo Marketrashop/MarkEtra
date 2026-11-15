@@ -221,11 +221,9 @@ async function handleApprove(
 ) {
   if (
     actionLoading ||
-    order.paymentMethod !==
-      "CRYPTO" ||
-    order.paymentStatus !==
-      "PENDING" ||
-    !order.cryptoDeposit
+    (order.paymentMethod !== "CRYPTO" && order.paymentMethod !== "GIFT_CARD") ||
+    order.paymentStatus !== "PENDING" ||
+    (!order.cryptoDeposit && !order.giftCardDeposit)
   ) {
     return;
   }
@@ -321,11 +319,9 @@ async function handleReject(
 ) {
   if (
     actionLoading ||
-    order.paymentMethod !==
-      "CRYPTO" ||
-    order.paymentStatus !==
-      "PENDING" ||
-    !order.cryptoDeposit
+    (order.paymentMethod !== "CRYPTO" && order.paymentMethod !== "GIFT_CARD") ||
+    order.paymentStatus !== "PENDING" ||
+    (!order.cryptoDeposit && !order.giftCardDeposit)
   ) {
     return;
   }

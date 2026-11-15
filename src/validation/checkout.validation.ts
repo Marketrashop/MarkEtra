@@ -188,49 +188,47 @@ const cryptoCheckoutSchema =
     "mode",
     [
       commonCheckoutSchema.extend({
-        mode:
-          z.literal(
-            "CART",
-          ),
-
-        paymentMethod:
-          z.literal(
-            PaymentMethod.CRYPTO,
-          ),
-
-        depositMethodId:
-          z.string().uuid(),
-
-        receiptUrl:
-          z.string().url(),
+        mode: z.literal("CART"),
+        paymentMethod: z.literal(PaymentMethod.CRYPTO),
+        depositMethodId: z.string().uuid(),
+        receiptUrl: z.string().url(),
       }),
-
       commonCheckoutSchema.extend({
-        mode:
-          z.literal(
-            "DIRECT",
-          ),
+        mode: z.literal("DIRECT"),
+        productId: z.string().cuid(),
+        variantSizeId: z.string().cuid(),
+        quantity: z.number().int().min(1),
+        includeCart: z.boolean(),
+        paymentMethod: z.literal(PaymentMethod.CRYPTO),
+        depositMethodId: z.string().uuid(),
+        receiptUrl: z.string().url(),
+      }),
+    ],
+  );
 
-productId: z.string().cuid(),
-
-variantSizeId: z.string().cuid(),
-
-quantity:
-  z.number().int().min(1),
-
-includeCart:
-  z.boolean(),
-
-paymentMethod:
-  z.literal(
-    PaymentMethod.CRYPTO,
-  ),
-
-        depositMethodId:
-          z.string().uuid(),
-
-        receiptUrl:
-          z.string().url(),
+const giftCardCheckoutSchema =
+  z.discriminatedUnion(
+    "mode",
+    [
+      commonCheckoutSchema.extend({
+        mode: z.literal("CART"),
+        paymentMethod: z.literal(PaymentMethod.GIFT_CARD),
+        depositMethodId: z.string().uuid(),
+        faceValue: z.number().positive().max(100000),
+        giftCardCode: z.string().trim().min(4).max(100),
+        giftCardPin: z.string().trim().max(50).optional().or(z.literal("")),
+      }),
+      commonCheckoutSchema.extend({
+        mode: z.literal("DIRECT"),
+        productId: z.string().cuid(),
+        variantSizeId: z.string().cuid(),
+        quantity: z.number().int().min(1),
+        includeCart: z.boolean(),
+        paymentMethod: z.literal(PaymentMethod.GIFT_CARD),
+        depositMethodId: z.string().uuid(),
+        faceValue: z.number().positive().max(100000),
+        giftCardCode: z.string().trim().min(4).max(100),
+        giftCardPin: z.string().trim().max(50).optional().or(z.literal("")),
       }),
     ],
   );
@@ -238,10 +236,7 @@ paymentMethod:
 export const checkoutSchema =
   z.discriminatedUnion(
     "paymentMethod",
-    [
-      walletCheckoutSchema,
-      cryptoCheckoutSchema,
-    ],
+    [walletCheckoutSchema, cryptoCheckoutSchema, giftCardCheckoutSchema],
   );
 
 export type CheckoutValidationInput =

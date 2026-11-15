@@ -45,7 +45,8 @@ type OrderPaymentStatus =
 
 type PaymentMethod =
   | "WALLET"
-  | "CRYPTO";
+  | "CRYPTO"
+  | "GIFT_CARD";
 
 type OrderItem = {
   id: string;
@@ -982,10 +983,7 @@ function OrderCard({
             "
           >
             <span>
-              {order.paymentMethod ===
-              "CRYPTO"
-                ? "Crypto"
-                : "Wallet"}
+              {order.paymentMethod === "CRYPTO" ? "Crypto" : order.paymentMethod === "GIFT_CARD" ? "Gift Card" : "Wallet"}
             </span>
 
             <span>
@@ -1294,7 +1292,7 @@ function OrderDetailsModal({
       value={
         order.paymentMethod === "CRYPTO"
           ? `Crypto • ${order.cryptoDeposit?.depositMethod.symbol ?? ""}`
-          : "Wallet balance"
+          : order.paymentMethod === "GIFT_CARD" ? "Gift card" : "Wallet balance"
       }
     />
 

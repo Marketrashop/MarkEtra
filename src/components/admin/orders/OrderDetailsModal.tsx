@@ -92,10 +92,9 @@ export default function OrderDetailsModal({
   onReject,
   onUpdateStatus,
 }: OrderDetailsModalProps) {
-  const [
-    rejectionReason,
-    setRejectionReason,
-  ] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [giftCardDetails, setGiftCardDetails] = useState<{ code: string; pin: string | null; brand: string } | null>(null);
+  const [revealingGiftCard, setRevealingGiftCard] = useState(false);
 
   const [
     showRejectForm,
@@ -124,6 +123,8 @@ const [cancellingOrder, setCancellingOrder] =
   useEffect(() => {
     if (!open) {
       setRejectionReason("");
+      setGiftCardDetails(null);
+      setRevealingGiftCard(false);
       setShowRejectForm(false);
       setSelectedStatus("");
       setUpdatingStatus(false);
@@ -133,9 +134,8 @@ const [cancellingOrder, setCancellingOrder] =
     }
 
     if (order) {
-      setSelectedStatus(
-        order.status as OrderStatus,
-      );
+      setSelectedStatus(order.status as OrderStatus);
+      setGiftCardDetails(null);
     }
   }, [
     open,
@@ -149,16 +149,8 @@ const [cancellingOrder, setCancellingOrder] =
   const currentOrder =
     order;
 
-  const isCrypto =
-    order.paymentMethod ===
-    "CRYPTO";
-
-  const canReview =
-    isCrypto &&
-    order.paymentStatus ===
-      "PENDING" &&
-    order.cryptoDeposit !==
-      null;
+  const isManualPayment = order.paymentMethod === "CRYPTO" || order.paymentMethod === "GIFT_CARD";
+  const canReview = isManualPayment && order.paymentStatus === "PENDING" && Boolean(order.cryptoDeposit || order.giftCardDeposit);
 
   const paymentApproved =
     order.paymentStatus ===
@@ -450,7 +442,7 @@ try {
                     2,
                 },
               )}`}
-              secondary={`${order.paymentMethod === "CRYPTO" ? "Crypto" : "Wallet"} payment`}
+              secondary={`${order.paymentMethod === "CRYPTO" ? "Crypto" : order.paymentMethod === "GIFT_CARD" ? "Gift card" : "Wallet"} payment`}
             />
           </div>
 
@@ -617,6 +609,34 @@ try {
                   No receipt was attached.
                 </div>
               )}
+            </section>
+          )}
+
+          {order.giftCardDeposit && (
+            <section className="mt-2.5 rounded-md border border-[var(--admin-card-border)] bg-[var(--admin-card-bg)] p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--admin-muted)]">Gift card payment</p>
+                  <p className="mt-1 text-xs font-semibold text-[var(--admin-title)]">{order.giftCardDeposit.depositMethod.name}</p>
+                  <p className="mt-1 text-[10px] text-[var(--admin-muted)]">Face value: ${Number(order.giftCardDeposit.faceValue ?? 0).toFixed(2)} · Credited value: ${Number(order.giftCardDeposit.amount).toFixed(2)}</p>
+                  <p className="mt-1 text-[10px] text-[var(--admin-muted)]">Reference: {order.giftCardDeposit.reference}</p>
+                </div>
+                <button type="button" disabled={revealingGiftCard} onClick={async () => {
+                  try {
+                    setRevealingGiftCard(true);
+                    const response = await fetch(`/api/admin/deposits/${order.giftCardDeposit!.id}/gift-card`, { cache: "no-store" });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) throw new Error(result.error ?? "Unable to reveal gift card details.");
+                    setGiftCardDetails({ ...result.data, brand: result.data.brand });
+                  } catch (error) {
+                    alert(error instanceof Error ? error.message : "Unable to reveal gift card details.");
+                  } finally { setRevealingGiftCard(false); }
+                }} className="rounded-lg border border-[var(--admin-card-border)] px-3 py-2 text-[10px] font-semibold text-[var(--admin-title)] disabled:opacity-50">{revealingGiftCard ? "Loading..." : giftCardDetails ? "Refresh details" : "Reveal code and PIN"}</button>
+              </div>
+              {giftCardDetails && <div className="mt-3 space-y-2 rounded-lg bg-[var(--admin-background)] p-3 text-xs">
+                <div><span className="text-[var(--admin-muted)]">Code</span><p className="mt-1 break-all font-mono select-all">{giftCardDetails.code}</p></div>
+                <div><span className="text-[var(--admin-muted)]">PIN</span><p className="mt-1 font-mono select-all">{giftCardDetails.pin ?? "Not provided"}</p></div>
+              </div>}
             </section>
           )}
 

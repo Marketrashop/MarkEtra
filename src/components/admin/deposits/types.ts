@@ -6,6 +6,8 @@ export type DepositStatus =
 export type DepositMethod = {
   id: string;
 
+  type: "CRYPTO" | "GIFT_CARD";
+
   name: string;
 
   symbol: string;
@@ -34,6 +36,7 @@ export type Deposit = {
   id: string;
 
   amount: string;
+  faceValue: string | null;
 
   reference: string;
 
@@ -56,11 +59,14 @@ export type Deposit = {
 
   depositMethod: {
     id: string;
+    type: "CRYPTO" | "GIFT_CARD";
     name: string;
     symbol: string;
     network: string;
     iconKey: string | null;
   };
+
+  giftCardOrder?: { id: string; orderNumber: string; total: string; paymentStatus: string } | null;
 
   reviewer: {
     id: string;

@@ -10,6 +10,11 @@ export type DepositMethod = {
   icon: string;
 
   qrCode: string;
+  giftCardImage?: string;
+  type?: "CRYPTO" | "GIFT_CARD";
+  rate?: number;
+  minimumAmount?: number;
+  maximumAmount?: number | null;
 };
 
 export type DepositStatus =
@@ -33,7 +38,7 @@ export type DepositHistoryItem = {
 
 export type DepositSummary = {
   method: string;
-
+  amountLabel?: string;
   amount: number;
 
   gatewayFee: number;

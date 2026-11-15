@@ -13,6 +13,11 @@ export const AUTH_RATE_LIMITS = {
     maxRequests: 3,
     windowMs: 24 * 60 * 60 * 1000,
   },
+
+  GIFT_CARD_SUBMISSION: {
+    maxRequests: 5,
+    windowMs: 24 * 60 * 60 * 1000,
+  },
 } as const;
 
 export type AuthRequestType =
