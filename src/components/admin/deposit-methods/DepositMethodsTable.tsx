@@ -1,6 +1,8 @@
+
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 
 import {
   Pencil,
@@ -18,19 +20,13 @@ import {
 
 type Props = {
   methods: DepositMethod[];
-
   loading: boolean;
-
   onCreate: () => void;
-
-  onEdit: (
-    method: DepositMethod,
-  ) => void;
-
-  onDelete: (
-    method: DepositMethod,
-  ) => void;
+  onEdit: (method: DepositMethod) => void;
+  onDelete: (method: DepositMethod) => void;
 };
+
+type MethodType = "CRYPTO" | "GIFT_CARD";
 
 function LoadingSkeleton() {
   return (
@@ -94,25 +90,23 @@ function LoadingSkeleton() {
                   border-[var(--admin-table-border)]
                 "
               >
-                {Array.from({ length: 9 }).map(
-                  (_, cell) => (
-                    <td
-                      key={cell}
-                      className="px-3 py-3 sm:px-4 sm:py-3.5"
-                    >
-                      <div
-                        className="
-                          h-3
-                          w-full
-                          max-w-[140px]
-                          animate-pulse
-                          rounded
-                          bg-[var(--admin-table-header-bg)]
-                        "
-                      />
-                    </td>
-                  ),
-                )}
+                {Array.from({ length: 9 }).map((_, cell) => (
+                  <td
+                    key={cell}
+                    className="px-3 py-3 sm:px-4 sm:py-3.5"
+                  >
+                    <div
+                      className="
+                        h-3
+                        w-full
+                        max-w-[140px]
+                        animate-pulse
+                        rounded
+                        bg-[var(--admin-table-header-bg)]
+                      "
+                    />
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -129,6 +123,13 @@ export default function DepositMethodsTable({
   onEdit,
   onDelete,
 }: Props) {
+  const [activeType, setActiveType] =
+    useState<MethodType>("CRYPTO");
+
+  const filteredMethods = methods.filter(
+    (method) => method.type === activeType,
+  );
+
   return (
     <div
       className="
@@ -227,9 +228,83 @@ export default function DepositMethodsTable({
         </button>
       </div>
 
+      {/* Method Type Toggle */}
+      <div
+        className="
+          border-b
+          border-[var(--admin-deposit-methods-row-border)]
+          px-3
+          py-3
+          sm:px-4
+        "
+      >
+        <div
+          className="
+            inline-flex
+            w-full
+            max-w-[320px]
+            rounded-xl
+            border
+            border-[var(--admin-deposit-methods-row-border)]
+            bg-[var(--admin-background)]
+            p-1
+          "
+          role="group"
+          aria-label="Filter deposit methods"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveType("CRYPTO")}
+            aria-pressed={activeType === "CRYPTO"}
+            className={`
+              flex-1
+              rounded-lg
+              px-4
+              py-2
+              text-xs
+              font-semibold
+              transition-all
+              duration-200
+              sm:text-sm
+              ${
+                activeType === "CRYPTO"
+                  ? "bg-[var(--admin-deposit-methods-button-bg)] text-[var(--admin-deposit-methods-button-text)] shadow-sm"
+                  : "text-[var(--admin-deposit-methods-text)] hover:bg-[var(--admin-deposit-methods-row-hover)]"
+              }
+            `}
+          >
+            Crypto
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveType("GIFT_CARD")}
+            aria-pressed={activeType === "GIFT_CARD"}
+            className={`
+              flex-1
+              rounded-lg
+              px-4
+              py-2
+              text-xs
+              font-semibold
+              transition-all
+              duration-200
+              sm:text-sm
+              ${
+                activeType === "GIFT_CARD"
+                  ? "bg-[var(--admin-deposit-methods-button-bg)] text-[var(--admin-deposit-methods-button-text)] shadow-sm"
+                  : "text-[var(--admin-deposit-methods-text)] hover:bg-[var(--admin-deposit-methods-row-hover)]"
+              }
+            `}
+          >
+            Gift Cards
+          </button>
+        </div>
+      </div>
+
       {loading ? (
         <LoadingSkeleton />
-      ) : methods.length === 0 ? (
+      ) : filteredMethods.length === 0 ? (
         <div
           className="
             flex
@@ -242,7 +317,9 @@ export default function DepositMethodsTable({
             sm:text-sm
           "
         >
-          No deposit methods found.
+          {activeType === "CRYPTO"
+            ? "No cryptocurrency deposit methods found."
+            : "No gift card deposit methods found."}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -421,7 +498,7 @@ export default function DepositMethodsTable({
             </thead>
 
             <tbody>
-              {methods.map((method) => (
+              {filteredMethods.map((method) => (
                 <tr
                   key={method.id}
                   className="
@@ -505,7 +582,12 @@ export default function DepositMethodsTable({
                     "
                   >
                     <span>{method.symbol}</span>
-                    {method.type === "GIFT_CARD" && <span className="ml-1 text-[10px] text-[var(--admin-muted)]">{(Number(method.rate) * 100).toFixed(2)}%</span>}
+
+                    {method.type === "GIFT_CARD" && (
+                      <span className="ml-1 text-[10px] text-[var(--admin-muted)]">
+                        {(Number(method.rate) * 100).toFixed(2)}%
+                      </span>
+                    )}
                   </td>
 
                   <td
@@ -546,8 +628,7 @@ export default function DepositMethodsTable({
                       md:table-cell
                     "
                   >
-                    {method.maximumAmount ??
-                      "Unlimited"}
+                    {method.maximumAmount ?? "Unlimited"}
                   </td>
 
                   <td
@@ -603,9 +684,7 @@ export default function DepositMethodsTable({
                     >
                       <button
                         type="button"
-                        onClick={() =>
-                          onEdit(method)
-                        }
+                        onClick={() => onEdit(method)}
                         className="
                           rounded-md
                           p-1.5
@@ -626,9 +705,7 @@ export default function DepositMethodsTable({
 
                       <button
                         type="button"
-                        onClick={() =>
-                          onDelete(method)
-                        }
+                        onClick={() => onDelete(method)}
                         className="
                           rounded-md
                           p-1.5
