@@ -146,31 +146,26 @@ export async function GET() {
       }),
     ]);
 
-    const mappedDepositMethods =
-      depositMethods.map(
-        (method) => ({
-          id: method.id,
-          type: method.type,
-          rate: Number(method.rate),
-          name: method.name,
+const mappedDepositMethods =
+  depositMethods.map((method) => ({
+    id: method.id,
+    type: method.type,
+    rate: Number(method.rate),
+    name: method.name,
+    symbol: method.symbol,
+    address: method.walletAddress,
 
-          symbol:
-            method.symbol,
+    icon:
+      getCloudinaryImageUrl(method.iconKey) ?? "",
 
-          address:
-            method.walletAddress,
+    qrCode:
+      getCloudinaryImageUrl(method.qrCodeKey) ?? "",
 
-          icon:
-            getCloudinaryImageUrl(
-              method.iconKey,
-            ) ?? "",
-
-          qrCode:
-            getCloudinaryImageUrl(
-              method.qrCodeKey,
-            ) ?? "",
-        }),
-      );
+    giftCardImage:
+      method.type === "GIFT_CARD"
+        ? getCloudinaryImageUrl(method.qrCodeKey) ?? ""
+        : "",
+  }));
 
     const primaryAddress =
       addresses.find(

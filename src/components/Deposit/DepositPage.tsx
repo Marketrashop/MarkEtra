@@ -484,17 +484,30 @@ export default function DepositPage() {
           onChooserOpenChange={setPaymentTypeModalOpen}
         />
 
-        {selectedMethod && (
-          <>
-            <DepositMethodCard method={selectedMethod} />
+{selectedMethod && (
+  <>
+    <div
+      className={
+        selectedMethod.type === "GIFT_CARD"
+          ? "hidden sm:block"
+          : ""
+      }
+    >
+      <DepositMethodCard method={selectedMethod} />
+    </div>
 
-            <DepositAmount
-              value={amount}
-              onChange={setAmount}
-              title={selectedMethod.type === "GIFT_CARD" ? "Gift Card Face Value" : "Deposit Amount"}
-            />
-          </>
-        )}
+    <DepositAmount
+      value={amount}
+      onChange={setAmount}
+      selectedMethod={selectedMethod}
+      title={
+        selectedMethod.type === "GIFT_CARD"
+          ? "Gift Card Face Value"
+          : "Deposit Amount"
+      }
+    />
+  </>
+)}
 
         {selectedMethod &&
           amount > 0 && (
