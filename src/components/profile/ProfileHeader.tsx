@@ -6,6 +6,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Plus,
   Smartphone,
   UserCircle2,
   type LucideIcon,
@@ -119,20 +120,36 @@ function DetailTile({
             </span>
 
             {onAdd && (
-              <button
-                type="button"
-                onClick={onAdd}
-                className="
-                  text-[10px]
-                  font-semibold
-                  text-[var(--user-primary)]
-                  transition
-                  hover:underline
-                  sm:text-xs
-                "
-              >
-                Add
-              </button>
+<button
+  type="button"
+  onClick={onAdd}
+className="
+  inline-flex
+  items-center
+  gap-1
+  rounded-full
+  border
+  border-[var(--user-card-border)]
+  bg-[rgba(255,255,255,.04)]
+  px-2
+  py-0.5
+  text-[10px]
+  font-semibold
+  text-[var(--user-primary)]
+  transition-all
+  duration-200
+  hover:border-[var(--user-primary)]
+  hover:bg-[rgba(99,102,241,.10)]
+  sm:text-xs
+"
+>
+  <Plus
+    size={12}
+    strokeWidth={2}
+    aria-hidden="true"
+  />
+  Add
+</button>
             )}
           </div>
         )}
@@ -153,7 +170,7 @@ export default function ProfileHeader({
 
   return (
     <section
-      aria-label="Account overview"
+      aria-label="Personal details"
       className="
         relative
         overflow-hidden
@@ -239,19 +256,19 @@ export default function ProfileHeader({
           </div>
 
           <div className="min-w-0 flex-1">
-            <p
-              className="
-                text-[9px]
-                font-semibold
-                uppercase
-                tracking-[0.14em]
-                text-[var(--user-text-muted)]
-                sm:text-xs
-                sm:tracking-[0.16em]
-              "
-            >
-              Account Overview
-            </p>
+<p
+  className="
+    text-[9px]
+    font-semibold
+    uppercase
+    tracking-[0.14em]
+    text-[var(--user-text-muted)]
+    sm:text-xs
+    sm:tracking-[0.16em]
+  "
+>
+  Personal Details
+</p>
 
             <h2
               className="
