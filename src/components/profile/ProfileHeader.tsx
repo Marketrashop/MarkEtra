@@ -123,29 +123,29 @@ function DetailTile({
 <button
   type="button"
   onClick={onAdd}
-className="
-  inline-flex
-  items-center
-  gap-1
-  rounded-full
-  border
-  border-[var(--user-card-border)]
-  bg-[rgba(255,255,255,.04)]
-  px-2
-  py-0.5
-  text-[10px]
-  font-semibold
-  text-[var(--user-primary)]
-  transition-all
-  duration-200
-  hover:border-[var(--user-primary)]
-  hover:bg-[rgba(99,102,241,.10)]
-  sm:text-xs
-"
+  className="
+    inline-flex
+    items-center
+    gap-0.5
+    rounded-full
+    border
+    border-[var(--user-card-border)]
+    bg-[rgba(255,255,255,.04)]
+    px-1.5
+    py-0.5
+    !text-[10px]
+    !leading-4
+    font-semibold
+    text-[color:var(--user-primary)]
+    transition-all
+    duration-200
+    hover:border-[var(--user-primary)]
+    hover:bg-[rgba(99,102,241,.10)]
+  "
 >
   <Plus
-    size={12}
-    strokeWidth={2}
+    size={10}
+    strokeWidth={2.5}
     aria-hidden="true"
   />
   Add
