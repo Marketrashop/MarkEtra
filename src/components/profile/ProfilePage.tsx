@@ -123,6 +123,107 @@ export default async function ProfilePage() {
       : `/Profile?edit=${nextMissing.anchor}`
     : "#";
 
+  const completionCardClass =
+    "rounded-lg border p-2 sm:rounded-2xl sm:p-4";
+
+  const completionCardStyle = {
+    borderColor: "var(--user-card-border)",
+    background: "rgba(255,255,255,.03)",
+  };
+
+  const completionContent = (
+    <>
+      <CheckCircle2
+        size={12}
+        className={`sm:h-4 sm:w-4 ${
+          completion === 100
+            ? "text-emerald-400"
+            : "text-[var(--user-primary)]"
+        }`}
+      />
+
+      <p
+        className="
+          mt-1
+          text-[8px]
+          font-semibold
+          uppercase
+          tracking-[0.06em]
+          text-[var(--user-text-muted)]
+          sm:mt-2
+          sm:text-[10px]
+          sm:tracking-[0.08em]
+        "
+      >
+        Profile
+      </p>
+
+      <p
+        className="
+          mt-0.5
+          truncate
+          text-[10px]
+          font-semibold
+          leading-4
+          text-[var(--user-title)]
+          sm:text-sm
+        "
+      >
+        {completion}% Complete
+      </p>
+
+      <div
+        role="progressbar"
+        aria-label="Profile completion"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={completion}
+        className="
+          mt-1.5
+          h-1
+          w-full
+          overflow-hidden
+          rounded-full
+          bg-white/10
+          sm:mt-2
+        "
+      >
+        <div
+          className="
+            h-full
+            rounded-full
+            transition-[width]
+            duration-500
+          "
+          style={{
+            width: `${completion}%`,
+            background:
+              completion === 100
+                ? "#34d399"
+                : "linear-gradient(90deg, #6366f1, #60a5fa)",
+          }}
+        />
+      </div>
+
+      {!nextMissing && (
+        <p
+          className="
+            mt-1.5
+            text-[8px]
+            font-semibold
+            leading-3
+            text-emerald-400
+            sm:mt-2
+            sm:text-[11px]
+            sm:leading-4
+          "
+        >
+          Your profile is complete
+        </p>
+      )}
+    </>
+  );
+
   return (
     <DashboardPage
       environment="user"
@@ -436,155 +537,52 @@ export default async function ProfilePage() {
               </div>
 
               {/* Profile completion */}
-              <div
-                className="
-                  rounded-lg
-                  border
-                  p-2
-                  sm:rounded-2xl
-                  sm:p-4
-                "
-                style={{
-                  borderColor:
-                    "var(--user-card-border)",
-                  background:
-                    "rgba(255,255,255,.03)",
-                }}
-              >
-                <CheckCircle2
-                  size={12}
-                  className={`
-                    sm:h-4
-                    sm:w-4
-                    ${
-                      completion === 100
-                        ? "text-emerald-400"
-                        : "text-[var(--user-primary)]"
-                    }
-                  `}
-                />
-
-                <p
-                  className="
-                    mt-1
-                    text-[8px]
-                    font-semibold
-                    uppercase
-                    tracking-[0.06em]
-                    text-[var(--user-text-muted)]
-                    sm:mt-2
-                    sm:text-[10px]
-                    sm:tracking-[0.08em]
-                  "
+              {nextMissing ? (
+                <Link
+                  href={hintHref}
+                  scroll={false}
+                  title={`Add your ${nextMissing.label}${extraMissing > 0 ? ` (+${extraMissing} more)` : ""}`}
+                  aria-label={`Profile ${completion}% complete. Add your ${nextMissing.label} to finish.`}
+                  className={`${completionCardClass} group relative block transition-colors duration-200 hover:border-indigo-400/50 hover:bg-[rgba(99,102,241,.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+                  style={completionCardStyle}
                 >
-                  Profile
-                </p>
+                  {completionContent}
 
-                <p
-                  className="
-                    mt-0.5
-                    truncate
-                    text-[10px]
-                    font-semibold
-                    leading-4
-                    text-[var(--user-title)]
-                    sm:text-sm
-                  "
-                >
-                  {completion}% Complete
-                </p>
-
-                <div
-                  role="progressbar"
-                  aria-label="Profile completion"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={completion}
-                  className="
-                    mt-1.5
-                    h-1
-                    w-full
-                    overflow-hidden
-                    rounded-full
-                    bg-white/10
-                    sm:mt-2
-                  "
-                >
-                  <div
+                  <span
+                    aria-hidden="true"
                     className="
-                      h-full
+                      absolute
+                      right-2
+                      top-2
+                      flex
+                      h-5
+                      w-5
+                      items-center
+                      justify-center
                       rounded-full
-                      transition-[width]
-                      duration-500
+                      bg-indigo-500/15
+                      text-indigo-300
+                      transition-all
+                      duration-200
+                      group-hover:translate-x-0.5
+                      group-hover:bg-indigo-500/30
+                      sm:right-3
+                      sm:top-3
+                      sm:h-6
+                      sm:w-6
                     "
-                    style={{
-                      width: `${completion}%`,
-                      background:
-                        completion === 100
-                          ? "#34d399"
-                          : "linear-gradient(90deg, #6366f1, #60a5fa)",
-                    }}
-                  />
+                  >
+                    <ArrowRight size={11} />
+                  </span>
+                </Link>
+              ) : (
+                <div
+                  className={completionCardClass}
+                  style={completionCardStyle}
+                >
+                  {completionContent}
                 </div>
-
-                {nextMissing ? (
-                  <Link
-                    href={hintHref}
-                    scroll={false}
-                    className="
-                      group
-                      mt-1.5
-                      inline-flex
-                      items-start
-                      gap-0.5
-                      text-[8px]
-                      font-semibold
-                      leading-3
-                      text-[var(--user-primary)]
-                      hover:underline
-                      sm:mt-2
-                      sm:text-[11px]
-                      sm:leading-4
-                    "
-                  >
-                    <span>
-                      Add your{" "}
-                      {nextMissing.label}
-                      {extraMissing > 0
-                        ? ` +${extraMissing} more`
-                        : " to finish"}
-                    </span>
-
-                    <ArrowRight
-                      size={10}
-                      aria-hidden="true"
-                      className="
-                        mt-px
-                        shrink-0
-                        transition-transform
-                        group-hover:translate-x-0.5
-                        sm:h-3
-                        sm:w-3
-                      "
-                    />
-                  </Link>
-                ) : (
-                  <p
-                    className="
-                      mt-1.5
-                      text-[8px]
-                      font-semibold
-                      leading-3
-                      text-emerald-400
-                      sm:mt-2
-                      sm:text-[11px]
-                      sm:leading-4
-                    "
-                  >
-                    Your profile is complete
-                  </p>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </section>
