@@ -159,7 +159,9 @@ export function EditProfileForm({
         "
       >
         <Field
+          id="first-name"
           label="First Name"
+          placeholder="Enter your first name"
           value={values.firstName}
           onChange={(value) =>
             updateField(
@@ -170,7 +172,9 @@ export function EditProfileForm({
         />
 
         <Field
+          id="last-name"
           label="Last Name"
+          placeholder="Enter your last name"
           value={values.lastName}
           onChange={(value) =>
             updateField(
@@ -181,7 +185,9 @@ export function EditProfileForm({
         />
 
         <Field
+          id="primary-phone"
           label="Primary Phone"
+          placeholder="e.g. +234 801 234 5678"
           value={values.phoneNumber}
           type="tel"
           onChange={(value) =>
@@ -193,7 +199,9 @@ export function EditProfileForm({
         />
 
         <Field
+          id="secondary-phone"
           label="Secondary Phone"
+          placeholder="Optional, e.g. +234 802 345 6789"
           value={
             values.secondaryPhoneNumber
           }
@@ -286,7 +294,9 @@ export function EditProfileForm({
 }
 
 type FieldProps = {
+  id: string;
   label: string;
+  placeholder?: string;
   value: string;
   type?: "text" | "tel";
   onChange: (
@@ -295,13 +305,16 @@ type FieldProps = {
 };
 
 function Field({
+  id,
   label,
+  placeholder,
   value,
   type = "text",
   onChange,
 }: FieldProps) {
   return (
     <label
+      htmlFor={id}
       className="
         space-y-1.5
         sm:space-y-2
@@ -319,7 +332,9 @@ function Field({
       </span>
 
       <input
+        id={id}
         type={type}
+        placeholder={placeholder}
         value={value}
         inputMode={
           type === "tel"

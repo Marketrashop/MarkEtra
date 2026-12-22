@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
+  ArrowRight,
+  BadgeCheck,
   CalendarDays,
   CheckCircle2,
   Globe2,
@@ -57,25 +60,75 @@ export default async function ProfilePage() {
     redirect("/");
   }
 
-  const profileCompletion = [
-    user.firstName,
-    user.lastName,
-    user.phoneNumber,
-    user.secondaryPhoneNumber,
-    user.country,
-    user.avatarKey,
-  ].filter(Boolean).length;
+  /*
+    `anchor` is the id of the matching input / section inside ProfileClient.
+    Add these ids there (e.g. <input id="secondary-phone" />) so the hint
+    link scrolls straight to the missing field.
+  */
+  const profileFields = [
+    {
+      value: user.firstName,
+      label: "first name",
+      anchor: "first-name",
+    },
+    {
+      value: user.lastName,
+      label: "last name",
+      anchor: "last-name",
+    },
+    {
+      value: user.phoneNumber,
+      label: "phone number",
+      anchor: "primary-phone",
+    },
+    {
+      value: user.secondaryPhoneNumber,
+      label: "secondary phone number",
+      anchor: "secondary-phone",
+    },
+    {
+      value: user.country,
+      label: "country",
+      anchor: "country",
+    },
+    {
+      value: user.avatarKey,
+      label: "profile photo",
+      anchor: "avatar",
+    },
+  ];
+
+  const missingFields =
+    profileFields.filter(
+      (field) => !field.value,
+    );
 
   const completion = Math.round(
-    (profileCompletion / 6) * 100,
+    ((profileFields.length -
+      missingFields.length) /
+      profileFields.length) *
+      100,
   );
+
+  const nextMissing = missingFields[0];
+
+  const extraMissing =
+    missingFields.length - 1;
+
+  // Form fields open the edit dialog (handled in ProfileClient);
+  // the avatar isn't in the form, so it scrolls to id="avatar" instead.
+  const hintHref = nextMissing
+    ? nextMissing.anchor === "avatar"
+      ? "#avatar"
+      : `/Profile?edit=${nextMissing.anchor}`
+    : "#";
 
   return (
     <DashboardPage
       environment="user"
       breadcrumb={[
         {
-          label: "My Profile",
+          label: "Profile",
         },
       ]}
     >
@@ -171,7 +224,7 @@ export default async function ProfilePage() {
                   sm:text-4xl
                 "
               >
-                Welcome back.
+                Your Profile.
               </h1>
 
               <p
@@ -200,92 +253,338 @@ export default async function ProfilePage() {
                 lg:w-[430px]
               "
             >
-              {[
-                {
-                  icon: Mail,
-                  label: "Email",
-                  value: "Verified",
-                },
-                {
-                  icon: Globe2,
-                  label: "Country",
-                  value: user.country,
-                },
-                {
-                  icon: CalendarDays,
-                  label: "Registered Since",
-                  value: formatDate(
-                    user.createdAt,
-                  ),
-                },
-                {
-                  icon: CheckCircle2,
-                  label: "Profile",
-                  value: `${completion}% Complete`,
-                },
-              ].map(
-                ({
-                  icon: Icon,
-                  label,
-                  value,
-                }) => (
-                  <div
-                    key={label}
+              {/* Email */}
+              <div
+                className="
+                  rounded-lg
+                  border
+                  p-2
+                  sm:rounded-2xl
+                  sm:p-4
+                "
+                style={{
+                  borderColor:
+                    "var(--user-card-border)",
+                  background:
+                    "rgba(255,255,255,.03)",
+                }}
+              >
+                <Mail
+                  size={12}
+                  className="
+                    text-[var(--user-primary)]
+                    sm:h-4
+                    sm:w-4
+                  "
+                />
+
+                <p
+                  className="
+                    mt-1
+                    text-[8px]
+                    font-semibold
+                    uppercase
+                    tracking-[0.06em]
+                    text-[var(--user-text-muted)]
+                    sm:mt-2
+                    sm:text-[10px]
+                    sm:tracking-[0.08em]
+                  "
+                >
+                  Email
+                </p>
+
+                <p
+                  className="
+                    mt-0.5
+                    flex
+                    items-center
+                    gap-1
+                    text-[10px]
+                    font-semibold
+                    leading-4
+                    text-[var(--user-title)]
+                    sm:text-sm
+                  "
+                >
+                  <BadgeCheck
+                    size={12}
+                    aria-hidden="true"
                     className="
-                      rounded-lg
-                      border
-                      p-2
-                      sm:rounded-2xl
-                      sm:p-4
+                      shrink-0
+                      text-emerald-400
+                      sm:h-4
+                      sm:w-4
+                    "
+                  />
+                  Verified
+                </p>
+              </div>
+
+              {/* Country */}
+              <div
+                className="
+                  rounded-lg
+                  border
+                  p-2
+                  sm:rounded-2xl
+                  sm:p-4
+                "
+                style={{
+                  borderColor:
+                    "var(--user-card-border)",
+                  background:
+                    "rgba(255,255,255,.03)",
+                }}
+              >
+                <Globe2
+                  size={12}
+                  className="
+                    text-[var(--user-primary)]
+                    sm:h-4
+                    sm:w-4
+                  "
+                />
+
+                <p
+                  className="
+                    mt-1
+                    text-[8px]
+                    font-semibold
+                    uppercase
+                    tracking-[0.06em]
+                    text-[var(--user-text-muted)]
+                    sm:mt-2
+                    sm:text-[10px]
+                    sm:tracking-[0.08em]
+                  "
+                >
+                  Country
+                </p>
+
+                <p
+                  className="
+                    mt-0.5
+                    truncate
+                    text-[10px]
+                    font-semibold
+                    leading-4
+                    text-[var(--user-title)]
+                    sm:text-sm
+                  "
+                >
+                  {user.country}
+                </p>
+              </div>
+
+              {/* Member since */}
+              <div
+                className="
+                  rounded-lg
+                  border
+                  p-2
+                  sm:rounded-2xl
+                  sm:p-4
+                "
+                style={{
+                  borderColor:
+                    "var(--user-card-border)",
+                  background:
+                    "rgba(255,255,255,.03)",
+                }}
+              >
+                <CalendarDays
+                  size={12}
+                  className="
+                    text-[var(--user-primary)]
+                    sm:h-4
+                    sm:w-4
+                  "
+                />
+
+                <p
+                  className="
+                    mt-1
+                    text-[8px]
+                    font-semibold
+                    uppercase
+                    tracking-[0.06em]
+                    text-[var(--user-text-muted)]
+                    sm:mt-2
+                    sm:text-[10px]
+                    sm:tracking-[0.08em]
+                  "
+                >
+                  Member Since
+                </p>
+
+                <p
+                  className="
+                    mt-0.5
+                    truncate
+                    text-[10px]
+                    font-semibold
+                    leading-4
+                    text-[var(--user-title)]
+                    sm:text-sm
+                  "
+                >
+                  {formatDate(
+                    user.createdAt,
+                  )}
+                </p>
+              </div>
+
+              {/* Profile completion */}
+              <div
+                className="
+                  rounded-lg
+                  border
+                  p-2
+                  sm:rounded-2xl
+                  sm:p-4
+                "
+                style={{
+                  borderColor:
+                    "var(--user-card-border)",
+                  background:
+                    "rgba(255,255,255,.03)",
+                }}
+              >
+                <CheckCircle2
+                  size={12}
+                  className={`
+                    sm:h-4
+                    sm:w-4
+                    ${
+                      completion === 100
+                        ? "text-emerald-400"
+                        : "text-[var(--user-primary)]"
+                    }
+                  `}
+                />
+
+                <p
+                  className="
+                    mt-1
+                    text-[8px]
+                    font-semibold
+                    uppercase
+                    tracking-[0.06em]
+                    text-[var(--user-text-muted)]
+                    sm:mt-2
+                    sm:text-[10px]
+                    sm:tracking-[0.08em]
+                  "
+                >
+                  Profile
+                </p>
+
+                <p
+                  className="
+                    mt-0.5
+                    truncate
+                    text-[10px]
+                    font-semibold
+                    leading-4
+                    text-[var(--user-title)]
+                    sm:text-sm
+                  "
+                >
+                  {completion}% Complete
+                </p>
+
+                <div
+                  role="progressbar"
+                  aria-label="Profile completion"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={completion}
+                  className="
+                    mt-1.5
+                    h-1
+                    w-full
+                    overflow-hidden
+                    rounded-full
+                    bg-white/10
+                    sm:mt-2
+                  "
+                >
+                  <div
+                    className="
+                      h-full
+                      rounded-full
+                      transition-[width]
+                      duration-500
                     "
                     style={{
-                      borderColor:
-                        "var(--user-card-border)",
+                      width: `${completion}%`,
                       background:
-                        "rgba(255,255,255,.03)",
+                        completion === 100
+                          ? "#34d399"
+                          : "linear-gradient(90deg, #6366f1, #60a5fa)",
                     }}
+                  />
+                </div>
+
+                {nextMissing ? (
+                  <Link
+                    href={hintHref}
+                    scroll={false}
+                    className="
+                      group
+                      mt-1.5
+                      inline-flex
+                      items-start
+                      gap-0.5
+                      text-[8px]
+                      font-semibold
+                      leading-3
+                      text-[var(--user-primary)]
+                      hover:underline
+                      sm:mt-2
+                      sm:text-[11px]
+                      sm:leading-4
+                    "
                   >
-                    <Icon
-                      size={12}
+                    <span>
+                      Add your{" "}
+                      {nextMissing.label}
+                      {extraMissing > 0
+                        ? ` +${extraMissing} more`
+                        : " to finish"}
+                    </span>
+
+                    <ArrowRight
+                      size={10}
+                      aria-hidden="true"
                       className="
-                        text-[var(--user-primary)]
-                        sm:h-4
-                        sm:w-4
+                        mt-px
+                        shrink-0
+                        transition-transform
+                        group-hover:translate-x-0.5
+                        sm:h-3
+                        sm:w-3
                       "
                     />
-
-                    <p
-                      className="
-                        mt-1
-                        text-[8px]
-                        font-semibold
-                        uppercase
-                        tracking-[0.06em]
-                        text-[var(--user-text-muted)]
-                        sm:mt-2
-                        sm:text-[10px]
-                        sm:tracking-[0.08em]
-                      "
-                    >
-                      {label}
-                    </p>
-
-                    <p
-                      className="
-                        mt-0.5
-                        truncate
-                        text-[10px]
-                        font-semibold
-                        leading-4
-                        text-[var(--user-title)]
-                        sm:text-sm
-                      "
-                    >
-                      {value}
-                    </p>
-                  </div>
-                ),
-              )}
+                  </Link>
+                ) : (
+                  <p
+                    className="
+                      mt-1.5
+                      text-[8px]
+                      font-semibold
+                      leading-3
+                      text-emerald-400
+                      sm:mt-2
+                      sm:text-[11px]
+                      sm:leading-4
+                    "
+                  >
+                    Your profile is complete
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </section>

@@ -13,6 +13,11 @@ type Props = {
   onSuccess: (
     values: ProfileFormValues,
   ) => void;
+  /**
+   * id of the input to scroll to and focus when the dialog opens
+   * (e.g. "secondary-phone"). Optional.
+   */
+  focusField?: string | null;
 };
 
 export function EditProfileDialog({
@@ -20,6 +25,7 @@ export function EditProfileDialog({
   onClose,
   initialValues,
   onSuccess,
+  focusField,
 }: Props) {
   const [values, setValues] =
     useState(initialValues);
@@ -59,6 +65,30 @@ export function EditProfileDialog({
         "";
     };
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open || !focusField) {
+      return;
+    }
+
+    // Wait a frame so the form inputs exist in the DOM.
+    const frame =
+      requestAnimationFrame(() => {
+        const element =
+          document.getElementById(
+            focusField,
+          );
+
+        element?.scrollIntoView({
+          block: "center",
+        });
+
+        element?.focus();
+      });
+
+    return () =>
+      cancelAnimationFrame(frame);
+  }, [open, focusField]);
 
   if (!open) {
     return null;

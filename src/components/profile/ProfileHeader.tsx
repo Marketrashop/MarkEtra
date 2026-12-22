@@ -120,36 +120,36 @@ function DetailTile({
             </span>
 
             {onAdd && (
-<button
-  type="button"
-  onClick={onAdd}
-  className="
-    inline-flex
-    items-center
-    gap-0.5
-    rounded-full
-    border
-    border-[var(--user-card-border)]
-    bg-[rgba(255,255,255,.04)]
-    px-1.5
-    py-0.5
-    !text-[10px]
-    !leading-4
-    font-semibold
-    text-[color:var(--user-primary)]
-    transition-all
-    duration-200
-    hover:border-[var(--user-primary)]
-    hover:bg-[rgba(99,102,241,.10)]
-  "
->
-  <Plus
-    size={10}
-    strokeWidth={2.5}
-    aria-hidden="true"
-  />
-  Add
-</button>
+              <button
+                type="button"
+                onClick={onAdd}
+                className="
+                  inline-flex
+                  items-center
+                  gap-0.5
+                  rounded-full
+                  border
+                  border-[var(--user-card-border)]
+                  bg-[rgba(255,255,255,.04)]
+                  px-1.5
+                  py-0.5
+                  !text-[10px]
+                  !leading-4
+                  font-semibold
+                  text-[color:var(--user-primary)]
+                  transition-all
+                  duration-200
+                  hover:border-[var(--user-primary)]
+                  hover:bg-[rgba(99,102,241,.10)]
+                "
+              >
+                <Plus
+                  size={10}
+                  strokeWidth={2.5}
+                  aria-hidden="true"
+                />
+                Add
+              </button>
             )}
           </div>
         )}
@@ -210,12 +210,14 @@ export default function ProfileHeader({
           "
         >
           <div
+            id="avatar"
             className="
               relative
               flex
               h-14
               w-14
               shrink-0
+              scroll-mt-24
               items-center
               justify-center
               overflow-hidden
@@ -256,19 +258,19 @@ export default function ProfileHeader({
           </div>
 
           <div className="min-w-0 flex-1">
-<p
-  className="
-    text-[9px]
-    font-semibold
-    uppercase
-    tracking-[0.14em]
-    text-[var(--user-text-muted)]
-    sm:text-xs
-    sm:tracking-[0.16em]
-  "
->
-  Personal Details
-</p>
+            <p
+              className="
+                text-[9px]
+                font-semibold
+                uppercase
+                tracking-[0.14em]
+                text-[var(--user-text-muted)]
+                sm:text-xs
+                sm:tracking-[0.16em]
+              "
+            >
+              Personal Details
+            </p>
 
             <h2
               className="
@@ -285,32 +287,36 @@ export default function ProfileHeader({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onEdit}
-            className="
-              h-8
-              shrink-0
-              rounded-full
-              border
-              border-[var(--user-card-border)]
-              bg-[color:rgba(255,255,255,.06)]
-              px-3.5
-              text-[10px]
-              font-medium
-              text-[var(--user-title)]
-              backdrop-blur-sm
-              transition-all
-              duration-300
-              hover:border-[var(--user-primary)]
-              hover:bg-[color:rgba(255,255,255,.10)]
-              sm:h-10
-              sm:px-6
-              sm:text-sm
-            "
-          >
-            Edit Profile
-          </button>
+<button
+  type="button"
+  onClick={onEdit}
+  className="
+    h-8
+    shrink-0
+    rounded-full
+    border-2
+    border-white/10
+    bg-[rgba(99,102,241,.12)]
+    px-3.5
+    text-[10px]
+    font-semibold
+    text-[var(--user-title)]
+    transition-colors
+    duration-200
+    hover:border-white/20
+    hover:bg-[rgba(99,102,241,.22)]
+    focus-visible:outline-none
+    focus-visible:ring-2
+    focus-visible:ring-[var(--user-primary)]
+    focus-visible:ring-offset-2
+    focus-visible:ring-offset-[var(--user-card-bg)]
+    sm:h-10
+    sm:px-6
+    sm:text-sm
+  "
+>
+  Edit Profile
+</button>
         </div>
 
         {/* Divider */}
