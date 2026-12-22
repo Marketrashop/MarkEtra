@@ -458,7 +458,7 @@ export default function SessionItem({
               className="hidden sm:block"
             />
 
-            Revoke this session
+            Sign out device
           </button>
         )}
       </div>
@@ -551,7 +551,7 @@ export default function SessionItem({
                       sm:text-sm
                     "
                   >
-                    Revoke Session?
+                    Sign out device?
                   </h3>
 
                   <p
@@ -715,7 +715,7 @@ export default function SessionItem({
                       className="animate-spin"
                     />
 
-                    Revoking...
+                    Signing out...
                   </>
                 ) : (
                   <>
@@ -723,7 +723,7 @@ export default function SessionItem({
                       size={13}
                     />
 
-                    Revoke Session
+                    Sign out
                   </>
                 )}
               </button>
