@@ -92,11 +92,11 @@ export async function DELETE(
     return NextResponse.json({
       success: true,
       message:
-        "Session revoked successfully.",
+        "Device signed out successfully.",
     });
   } catch (error) {
     console.error(
-      "Revoke session error:",
+      "Sign out device error:",
       error,
     );
 
